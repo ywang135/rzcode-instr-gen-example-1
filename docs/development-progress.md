@@ -5,8 +5,8 @@
 - 项目根目录：`/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件`
 - 计划版本：草稿（`docs/06-git-commit-plan.json`，`message_style: conventional`）
 - 初始化时间：2026-12-27T13:45:13+08:00
-- 总体状态：进行中（C01~C11 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
-- 下一目标：C12 开启云端开关并完成交付冒烟（计划作者朱思玛）
+- 总体状态：已完成（C01~C12 全部完成；完整交付冒烟 8 项 PASS 全部通过，合作开发者身份按提交计划切换）
+- 下一目标：无（C01~C12 已完成，可进入质检阶段）
 
 本文件只记录已实际执行并留下证据的结果。后续以代码、测试结果和 Git 提交哈希为证据，不手工把计划改成完成；`commit_id` 仅填写真实 40 位小写哈希。
 
@@ -32,7 +32,7 @@
 | C09 | 实现固件 MQTT 遥测与断网重放 | 已完成 | C07、C08 | AC-10 | 295fec21f9241c7b0c92f10deaa3402067da5dc8 | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `[hedian_mqtt] pass=3`、`[hedian_telemetry] pass=3`、`[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[protection] pass=5`、`[session_sm] pass=2`、`PROJECT EXECUTION SUCCESSFUL`；编码JSON与云端契约逐字一致、主题 `hedian/v1/telemetry/SITE-A/A-01`，重复帧返回-EEXIST、非递增序列号返回-EINVAL、队列满返回-ENOMEM，重连后按sequence重放并清空队列；`bash scripts/replay_smoke.sh` 以 Mosquitto 2.1.4 容器发布4次（含1次重复）→ 受理状态 `['accepted','accepted','duplicate','accepted']` → 干净库仅3条遥测、`sync_dedup` 计数1、高等级工单1条；`FEATURE_CLOUD_SYNC=0` 默认关闭同步入口 |
 | C10 | 实现运维监控台与审计记录 | 已完成 | C08 | AC-11 | 6fcc9910b67313cf9ce4b592d237a40fd458f506 | `uv run alembic upgrade head` 执行 M05；`uv run alembic check` 无新增变更；`uv run pytest -q` 24 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：容量变更 200、请求创建 201、遥测 200；工单 `pending→completed` 越级返回 409 且状态不变，合法顺序 `pending→processing→completed` 均 200；`GET /api/audit` 200 返回 `capacity.update`(admin) 与 2 条 `order.status_change`(ops)；`GET /orders.html` 200 含审计视图，`/telemetry.html` 含去重提示 |
 | C11 | 开启固件侧功能开关 | 已完成 | C09、C10 | AC-12 | 8fe1e116a73daacbb78709b3437590c7d9c4a61a | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim` 与测试构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 新增 `[hedian_full_chain] pass=1`，连同 `[hedian_mqtt] pass=3`、`[hedian_telemetry] pass=3`、`[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[protection] pass=5`、`[session_sm] pass=2` 共 21 项通过、`PROJECT EXECUTION SUCCESSFUL`；固件启动日志 `开关=auto:1,protect:1,sync:1`，入口不再条件编译隐藏 |
-| C12 | 开启云端开关并完成交付冒烟 | 未开始 | C11 | AC-12 | 空 | 尚无 |
+| C12 | 开启云端开关并完成交付冒烟 | 已完成 | C11 | AC-12 | 96c8687f7516adaa2ed0b97242dbe83da521b905 | `uv run alembic upgrade head` 与 `uv run alembic check` 通过（No new upgrade operations detected）；`uv run pytest -q` 24 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；`bash scripts/smoke_e2e.sh` 输出 8 项全部通过：固件构建与 ztest 出现 `PROJECT EXECUTION SUCCESSFUL`，云端迁移与静态检查通过，服务就绪，交付开关与 UI-01~UI-06 入口可用，容量 60.00 kW 与 3 台可用桩生效，2 条请求排队且 `reason_json.auto_dispatch=true`，遥测首次受理与重复上报去重、高等级工单顺序流转与审计留痕，落库行数与 60.00 kW 容量约束一致；`GET /api/features` 返回 `auto_dispatch=true`、`cloud_sync=true`；`bash scripts/replay_smoke.sh` 回归通过（4 次上报仅落 3 条遥测、去重计数 1、工单 1 条）；实际改动 9 文件 275 增 12 删，超出预估 6 文件/220 行，因新增 236 行冒烟脚本及同步 AC-12 与指导文件，仍低于单次 20 文件/1000 行上限 |
 
 ## 环境记录（2026-12-27）
 
@@ -44,8 +44,10 @@
 
 - AC-01、AC-04、AC-05、AC-07、AC-08、AC-10 的固件侧结果：ztest 输出日志与 `firmware/tests/` 用例清单。
 - AC-02、AC-03、AC-06、AC-09、AC-11 的云端结果：pytest 输出日志、`cloud/migrations/versions/` 迁移记录与 UI 截图。
-- AC-10、AC-12 的端到端结果：`scripts/smoke_e2e.sh` 执行输出与 `docs/quality-report.md`（质检阶段生成）。
+- AC-10、AC-12 的端到端结果：`scripts/replay_smoke.sh` 与 `scripts/smoke_e2e.sh` 执行输出（AC-12 已由 `smoke_e2e.sh` 的 8 项 PASS 汇总与 `docs/development-progress.md` C12 证据覆盖），质检阶段并入 `docs/quality-report.md`。
 
 ## 中断与恢复
 
 中断后先执行 `python3 <技能目录>/scripts/project_status.py <项目根目录> --format markdown` 与 `git status`，核对已完成提交的真实哈希并回填上表，再从「下一目标」继续；若实际实现与计划不一致，先更新 `docs/06-git-commit-plan.json` 与 `docs/07-acceptance-cases.md`，不改写已有提交历史。
+
+C12 是计划中最后一个目标，其真实哈希只能在提交生成之后回填，因此 `docs/06-git-commit-plan.json` 与 `docs/development-progress.md` 的 C12 证据回填保留为工作区未提交改动；质检阶段按「计划外和未提交改动已说明」记录，不改写已有提交历史。
