@@ -30,10 +30,10 @@
 #define HEDIAN_DEFAULT_SITE_CODE "SITE-A"
 #define HEDIAN_TELEMETRY_TOPIC_PREFIX "hedian/v1/telemetry"
 
-/* 未完成能力默认关闭，避免中间提交出现半成品入口 */
-#define HEDIAN_FEATURE_CLOUD_SYNC 0
-#define HEDIAN_FEATURE_AUTO_DISPATCH 0
-#define HEDIAN_FEATURE_PROTECTION 0
+/* 三项能力已完成并默认开启，保留宏以便现场回滚时单独关闭 */
+#define HEDIAN_FEATURE_CLOUD_SYNC 1
+#define HEDIAN_FEATURE_AUTO_DISPATCH 1
+#define HEDIAN_FEATURE_PROTECTION 1
 
 /* 过流1.15倍触发降额，过温1.05倍或接地异常触发停机锁定 */
 #define HEDIAN_OVERCURRENT_RATIO_PERCENT 115U

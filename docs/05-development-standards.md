@@ -90,6 +90,8 @@ ruff check cloud/ && ruff format --check cloud/
 | `FEATURE_PROTECTION` | `false` | C11（固件） |
 | `FEATURE_CLOUD_SYNC` | `false` | C11（固件）、C12（云端） |
 
+C11 之后固件侧三项开关默认开启（`HEDIAN_FEATURE_*` 为 `1`），入口不再用条件编译隐藏；开关宏保留用于现场回滚时单独关闭，关闭后仍须通过全链路 ztest 再交付。
+
 ## 10. Git 提交说明与协作规范
 
 - 创意阶段选定 `message_style`：`conventional`；主题模板 `{type}({scope}): {description}`，示例 `feat(power): 增加按负荷的动态功率分配`；主题不超过 50 字（最长 72 字符），正文仅在主题无法覆盖必要事实时添加，空一行后用 `* ` 分项。

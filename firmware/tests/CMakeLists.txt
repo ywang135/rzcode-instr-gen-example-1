@@ -12,6 +12,7 @@ target_sources(app PRIVATE
   src/test_protection.c
   src/test_telemetry.c
   src/test_mqtt_client.c
+  src/test_full_chain.c
   ../src/power_allocator/power_allocator.c
   ../src/protection/protection_sm.c
   ../src/telemetry/telemetry.c

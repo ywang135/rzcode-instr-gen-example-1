@@ -556,7 +556,7 @@
       "acceptance": [
         "AC-11"
       ],
-      "commit_id": null
+      "commit_id": "6fcc9910b67313cf9ce4b592d237a40fd458f506"
     },
     {
       "id": "C11",
@@ -595,8 +595,8 @@
       ],
       "database_change": "无",
       "verification": [
-        "west build -b native_sim/native/64 firmware -d build/native_sim",
-        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim",
+        "bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
         "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe"
       ],
       "acceptance": [

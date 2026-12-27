@@ -5,8 +5,8 @@
 - 项目根目录：`/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件`
 - 计划版本：草稿（`docs/06-git-commit-plan.json`，`message_style: conventional`）
 - 初始化时间：2026-12-27T13:45:13+08:00
-- 总体状态：进行中（C01~C10 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
-- 下一目标：C11 开启固件侧功能开关（计划作者王屹）
+- 总体状态：进行中（C01~C11 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
+- 下一目标：C12 开启云端开关并完成交付冒烟（计划作者朱思玛）
 
 本文件只记录已实际执行并留下证据的结果。后续以代码、测试结果和 Git 提交哈希为证据，不手工把计划改成完成；`commit_id` 仅填写真实 40 位小写哈希。
 
@@ -30,8 +30,8 @@
 | C07 | 实现分级保护与掉电续充 | 已完成 | C05 | AC-07、AC-08 | f38ea63d654a53b3d2c0ff02e713f1370a4347a3 | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[protection] pass=5`、`[session_sm] pass=2`、`PROJECT EXECUTION SUCCESSFUL`；1.15倍过流降额不停机、1.05倍过温与接地停机锁定、双缓冲掉电现场CRC校验与安全续充、损坏现场拒绝续充并安全停机、非法电量与空标识返回-EINVAL；`FEATURE_PROTECTION=0` 默认关闭保护联动入口 |
 | C08 | 实现遥测契约、幂等去重与工单记录 | 已完成 | C06 | AC-09 | f34e60c3df27534e0e4c3c5a2cf15c3d717f803b | `uv run alembic upgrade head` 执行 M04；`uv run alembic check` 无新增变更；`uv run pytest -q` 21 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：首次 `POST /api/telemetry` 200 返回 `status=accepted` 与 `order_no=WO-*`，重复提交 200 返回 `status=duplicate`、`duplicate_count=1`；`GET /api/orders` 200 且工单可反查 `firmware_version=0.1.0`、`fault_level=high`；重复建单 409；`GET /api/telemetry/dedup` 200；`GET /telemetry.html` 与 `/orders.html` 200；`GET /api/features` 返回 `auto_dispatch=false`、`cloud_sync=false` |
 | C09 | 实现固件 MQTT 遥测与断网重放 | 已完成 | C07、C08 | AC-10 | 295fec21f9241c7b0c92f10deaa3402067da5dc8 | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `[hedian_mqtt] pass=3`、`[hedian_telemetry] pass=3`、`[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[protection] pass=5`、`[session_sm] pass=2`、`PROJECT EXECUTION SUCCESSFUL`；编码JSON与云端契约逐字一致、主题 `hedian/v1/telemetry/SITE-A/A-01`，重复帧返回-EEXIST、非递增序列号返回-EINVAL、队列满返回-ENOMEM，重连后按sequence重放并清空队列；`bash scripts/replay_smoke.sh` 以 Mosquitto 2.1.4 容器发布4次（含1次重复）→ 受理状态 `['accepted','accepted','duplicate','accepted']` → 干净库仅3条遥测、`sync_dedup` 计数1、高等级工单1条；`FEATURE_CLOUD_SYNC=0` 默认关闭同步入口 |
-| C10 | 实现运维监控台与审计记录 | 已完成 | C08 | AC-11 | 待回填（提交后写入） | `uv run alembic upgrade head` 执行 M05；`uv run alembic check` 无新增变更；`uv run pytest -q` 24 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：容量变更 200、请求创建 201、遥测 200；工单 `pending→completed` 越级返回 409 且状态不变，合法顺序 `pending→processing→completed` 均 200；`GET /api/audit` 200 返回 `capacity.update`(admin) 与 2 条 `order.status_change`(ops)；`GET /orders.html` 200 含审计视图，`/telemetry.html` 含去重提示 |
-| C11 | 开启固件侧功能开关 | 未开始 | C09、C10 | AC-12 | 空 | 尚无 |
+| C10 | 实现运维监控台与审计记录 | 已完成 | C08 | AC-11 | 6fcc9910b67313cf9ce4b592d237a40fd458f506 | `uv run alembic upgrade head` 执行 M05；`uv run alembic check` 无新增变更；`uv run pytest -q` 24 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：容量变更 200、请求创建 201、遥测 200；工单 `pending→completed` 越级返回 409 且状态不变，合法顺序 `pending→processing→completed` 均 200；`GET /api/audit` 200 返回 `capacity.update`(admin) 与 2 条 `order.status_change`(ops)；`GET /orders.html` 200 含审计视图，`/telemetry.html` 含去重提示 |
+| C11 | 开启固件侧功能开关 | 已完成 | C09、C10 | AC-12 | 待回填（提交后写入） | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim` 与测试构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 新增 `[hedian_full_chain] pass=1`，连同 `[hedian_mqtt] pass=3`、`[hedian_telemetry] pass=3`、`[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[protection] pass=5`、`[session_sm] pass=2` 共 21 项通过、`PROJECT EXECUTION SUCCESSFUL`；固件启动日志 `开关=auto:1,protect:1,sync:1`，入口不再条件编译隐藏 |
 | C12 | 开启云端开关并完成交付冒烟 | 未开始 | C11 | AC-12 | 空 | 尚无 |
 
 ## 环境记录（2026-12-27）
