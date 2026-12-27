@@ -25,6 +25,8 @@ MAX_PASSWORD_LENGTH = 64
 MAX_BCRYPT_BYTES = 72
 # 自动配额下发在C06保持关闭，仅受理请求并记录决策理由
 FEATURE_AUTO_DISPATCH = False
+# 云端同步入口在固件MQTT客户端接入前保持隐藏，避免暴露半成品链路
+FEATURE_CLOUD_SYNC = False
 
 SEED_PASSWORD_KEYS = (
     "SEED_ADMIN_PASSWORD",

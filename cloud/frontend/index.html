@@ -41,7 +41,7 @@
   </main>
   <script>
     const roleNames = { property_admin: '社区物业管理员', owner: '业主·充电用户', ops_engineer: '运维工程师' };
-    const entryTargets = { property_admin: '/capacity.html', owner: '/requests.html' };
+    const entryTargets = { property_admin: '/capacity.html', owner: '/requests.html', ops_engineer: '/orders.html' };
     let entryTarget = '';
     const form = document.getElementById('loginForm');
     const welcome = document.getElementById('welcome');
@@ -58,8 +58,12 @@
       document.getElementById('roleTag').textContent = roleNames[info.role] || info.role;
       entryTarget = entryTargets[info.role] || '';
       document.getElementById('entryBtn').hidden = !entryTarget;
-      document.getElementById('entryBtn').textContent =
-        info.role === 'owner' ? '进入充电请求与排队看板' : '进入桩群与容量配置';
+      const entryNames = {
+        owner: '进入充电请求与排队看板',
+        ops_engineer: '进入运维工单与监控',
+        property_admin: '进入桩群与容量配置'
+      };
+      document.getElementById('entryBtn').textContent = entryNames[info.role];
       document.getElementById('pendingText').hidden = Boolean(entryTarget);
       form.hidden = true;
       welcome.hidden = false;

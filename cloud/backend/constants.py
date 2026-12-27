@@ -30,5 +30,29 @@ class StageConstraint(str, Enum):
     CC_CV = "cc_cv"
 
 
+class FaultLevel(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class OrderStatus(str, Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+
+
 CHARGER_STATUS_VALUES = tuple(item.value for item in ChargerStatus)
 STAGE_CONSTRAINT_VALUES = tuple(item.value for item in StageConstraint)
+FAULT_LEVEL_VALUES = tuple(item.value for item in FaultLevel)
+ORDER_STATUS_VALUES = tuple(item.value for item in OrderStatus)
+PROTECTION_EVENT_TYPES = ("overcurrent", "overtemp", "ground_fault", "power_loss")
+FAULT_LEVEL_ORDER = {level.value: rank for rank, level in enumerate(FaultLevel)}
+# 工单处置顺序固定为待处理→处理中→已完成，不允许越级或回退
+ORDER_TRANSITIONS = {
+    OrderStatus.PENDING.value: OrderStatus.PROCESSING.value,
+    OrderStatus.PROCESSING.value: OrderStatus.COMPLETED.value,
+}
+DEFAULT_ORDER_ASSIGNEE = "ops"
+RESOLUTION_MIN_LENGTH = 5
+RESOLUTION_MAX_LENGTH = 500

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>遥测与保护事件监控 - 衡电社区充电桩有序充电控制软件</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f2f5f9; color: #1c2430; }
+    header { background: #fff; border-bottom: 1px solid #dde4ee; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; }
+    header strong { font-size: 16px; }
+    .nav-link { margin-right: 14px; color: #1e5fd6; text-decoration: none; font-size: 14px; }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
+    .panel { background: #fff; border-radius: 8px; padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(20, 40, 70, 0.06); }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e8edf5; font-size: 13px; vertical-align: top; }
+    th { background: #f7f9fc; color: #5c6b7f; font-weight: 600; }
+    form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    label { font-size: 13px; font-weight: 600; }
+    input, select { padding: 8px 10px; border: 1px solid #c8d2e0; border-radius: 6px; font-size: 13px; }
+    button { padding: 9px 14px; border: 0; border-radius: 6px; background: #1e5fd6; color: #fff; cursor: pointer; font-size: 13px; }
+    button.secondary { background: #e8edf5; color: #1c2430; }
+    button:disabled { opacity: 0.65; cursor: wait; }
+    .msg { min-height: 20px; margin-top: 10px; font-size: 13px; color: #c0342b; }
+    .msg.ok { color: #1d6b3a; }
+    .empty { padding: 24px; text-align: center; color: #5c6b7f; font-size: 14px; }
+    .tag { padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #eef3fb; }
+    .tag.high { background: #fdeaea; color: #b12b22; }
+    .tag.medium { background: #fff3dd; color: #96610c; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>遥测与保护事件监控</strong>
+    <div>
+      <a href="/capacity.html" class="nav-link">容量配置</a>
+      <a href="/requests.html" class="nav-link">排队看板</a>
+      <a href="/orders.html" class="nav-link">运维工单</a>
+      <a id="syncLink" href="/orders.html" class="nav-link" hidden>同步状态</a>
+      <button id="logoutBtn" class="secondary" type="button">退出登录</button>
+    </div>
+  </header>
+  <main>
+    <section class="panel">
+      <form id="filterForm" novalidate>
+        <label for="siteCode">站点</label><input id="siteCode" value="SITE-A" maxlength="24">
+        <label for="deviceId">设备ID</label><input id="deviceId" maxlength="32" placeholder="A-01">
+        <label for="level">事件等级</label>
+        <select id="level"><option value="">全部</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select>
+        <label for="start">起始</label><input id="start" type="datetime-local">
+        <label for="end">结束</label><input id="end" type="datetime-local">
+        <button type="submit">筛选</button>
+        <button id="exportBtn" class="secondary" type="button">导出CSV</button>
+      </form>
+      <div id="message" class="msg" role="status" aria-live="polite"></div>
+    </section>
+    <section class="panel">
+      <form id="dedupForm" novalidate>
+        <label for="messageId">按消息ID查询去重状态</label>
+        <input id="messageId" maxlength="64" placeholder="msg-001">
+        <button class="secondary" type="submit">查询</button>
+      </form>
+    </section>
+    <table aria-label="遥测记录">
+      <thead><tr><th>设备ID</th><th>固件版本</th><th>消息ID</th><th>序列号</th><th>总功率(kW)</th><th>保护事件</th><th>采样时间</th><th>操作</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="empty">加载中</td></tr></tbody>
+    </table>
+  </main>
+  <script>
+    const message = document.getElementById('message');
+    // 保留当前筛选结果，导出与表格渲染共用同一份数据
+    let visible = [];
+
+    function showMessage(text, ok) {
+      message.textContent = text;
+      message.className = ok ? 'msg ok' : 'msg';
+    }
+
+    // 服务端返回UTC时间，界面按浏览器本地时区展示
+    function localTime(value) {
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+    }
+
+    function eventTags(events) {
+      if (!events.length) return '<span class="tag">无</span>';
+      return events.map(e => '<span class="tag ' + e.level + '">' + e.level + ' / ' + e.type + '</span>').join(' ');
+    }
+
+    function render(items) {
+      visible = items;
+      const rows = document.getElementById('rows');
+      rows.innerHTML = '';
+      if (!items.length) {
+        rows.innerHTML = '<tr><td colspan="8" class="empty">所选条件下无遥测记录</td></tr>';
+        return;
+      }
+      items.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + item.device_id + '</td><td>' + item.firmware_version + '</td><td>' + item.message_id +
+          '</td><td>' + item.sequence + '</td><td>' + item.total_power_kw + '</td><td>' + eventTags(item.protection_events) +
+          '</td><td>' + localTime(item.received_at) + '</td>' +
+          '<td><button type="button" data-id="' + item.id + '">创建运维工单</button></td>';
+        rows.appendChild(tr);
+      });
+      rows.querySelectorAll('button[data-id]').forEach(btn => {
+        btn.addEventListener('click', () => createOrder(btn.dataset.id, btn));
+      });
+    }
+
+    function queryString() {
+      const params = new URLSearchParams();
+      const pairs = [['siteCode', 'site_code'], ['deviceId', 'device_id'], ['level', 'level'], ['start', 'start'], ['end', 'end']];
+      pairs.forEach(([id, key]) => {
+        const value = document.getElementById(id).value.trim();
+        if (value) params.append(key, value);
+      });
+      return params.toString();
+    }
+
+    async function load() {
+      const res = await fetch('/api/telemetry?' + queryString());
+      if (res.status === 401) { location.href = '/'; return; }
+      if (res.status === 403) { showMessage('当前角色无权查看遥测', false); return; }
+      if (!res.ok) { showMessage('筛选条件无效或遥测加载失败', false); return; }
+      render(await res.json());
+      showMessage('', true);
+    }
+
+    // 创建期间禁用按钮，避免双击产生两次建单请求
+    async function createOrder(id, btn) {
+      btn.disabled = true;
+      const res = await fetch('/api/orders', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telemetry_id: Number(id) })
+      });
+      btn.disabled = false;
+      if (res.status === 409) { showMessage('该遥测已生成工单', false); return; }
+      if (res.status === 403) { showMessage('当前角色无权创建工单', false); return; }
+      if (!res.ok) { showMessage('工单创建失败', false); return; }
+      showMessage('工单已创建，可前往运维工单处置', true);
+    }
+
+    function exportCsv() {
+      const head = 'device_id,firmware_version,message_id,sequence,total_power_kw,received_at';
+      const lines = visible.map(i => [i.device_id, i.firmware_version, i.message_id, i.sequence, i.total_power_kw, i.received_at].join(','));
+      // BOM保证导出的CSV在中文Excel中直接打开不乱码
+      const blob = new Blob(['\ufeff' + [head].concat(lines).join('\n')], { type: 'text/csv;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'telemetry.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    document.getElementById('filterForm').addEventListener('submit', event => { event.preventDefault(); load(); });
+    document.getElementById('exportBtn').addEventListener('click', exportCsv);
+    document.getElementById('dedupForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = document.getElementById('messageId').value.trim();
+      if (!id) { showMessage('请填写消息ID', false); return; }
+      const res = await fetch('/api/telemetry/dedup?message_id=' + encodeURIComponent(id));
+      if (res.status === 404) { showMessage('该消息ID已接收，未重复写入', true); return; }
+      if (res.status === 401) { location.href = '/'; return; }
+      if (!res.ok) { showMessage('去重状态查询失败', false); return; }
+      const data = await res.json();
+      showMessage('重复上报 ' + data.duplicate_count + ' 次，首次接收 ' + localTime(data.first_received_at), true);
+    });
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      location.href = '/';
+    });
+    // 同步入口由服务端开关控制，固件链路未就绪时不暴露半成品入口
+    fetch('/api/features').then(r => r.json()).then(flags => {
+      document.getElementById('syncLink').hidden = !flags.cloud_sync;
+    }).catch(() => {});
+    load();
+  </script>
+</body>
+</html>

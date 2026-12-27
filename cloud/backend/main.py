@@ -8,11 +8,17 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from backend.config import Settings, load_settings
+from backend.config import (
+    FEATURE_AUTO_DISPATCH,
+    FEATURE_CLOUD_SYNC,
+    Settings,
+    load_settings,
+)
 from backend.database import make_engine, make_session_factory
 from backend.routers.auth import router as auth_router
 from backend.routers.capacity import router as capacity_router
 from backend.routers.requests import router as requests_router
+from backend.routers.telemetry import router as telemetry_router
 
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
 
@@ -27,10 +33,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(capacity_router)
     app.include_router(requests_router)
+    app.include_router(telemetry_router)
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/features", tags=["health"])
+    def features() -> dict[str, bool]:
+        return {"auto_dispatch": FEATURE_AUTO_DISPATCH, "cloud_sync": FEATURE_CLOUD_SYNC}
 
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
     return app

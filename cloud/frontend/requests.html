@@ -32,6 +32,8 @@
     <strong>充电请求与排队看板（SITE-A）</strong>
     <div>
       <a id="capacityLink" href="/capacity.html" class="nav-link" hidden>配置容量</a>
+      <a id="telemetryLink" href="/telemetry.html" class="nav-link" hidden>遥测监控</a>
+      <a id="ordersLink" href="/orders.html" class="nav-link" hidden>运维工单</a>
       <button id="logoutBtn" class="secondary" type="button">退出登录</button>
     </div>
   </header>
@@ -194,6 +196,9 @@
         const info = await res.json();
         state.role = info.role;
         document.getElementById('capacityLink').hidden = info.role !== 'property_admin';
+        const opsView = info.role !== 'owner';
+        document.getElementById('telemetryLink').hidden = !opsView;
+        document.getElementById('ordersLink').hidden = !opsView;
         load();
       } catch (err) {
         showMessage('网络不可用，请稍后重试');
