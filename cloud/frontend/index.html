@@ -41,6 +41,8 @@
   </main>
   <script>
     const roleNames = { property_admin: '社区物业管理员', owner: '业主·充电用户', ops_engineer: '运维工程师' };
+    const entryTargets = { property_admin: '/capacity.html', owner: '/requests.html' };
+    let entryTarget = '';
     const form = document.getElementById('loginForm');
     const welcome = document.getElementById('welcome');
     const message = document.getElementById('message');
@@ -54,8 +56,11 @@
     function showWelcome(info) {
       document.getElementById('usernameText').textContent = info.username;
       document.getElementById('roleTag').textContent = roleNames[info.role] || info.role;
-      document.getElementById('entryBtn').hidden = info.role !== 'property_admin';
-      document.getElementById('pendingText').hidden = info.role === 'property_admin';
+      entryTarget = entryTargets[info.role] || '';
+      document.getElementById('entryBtn').hidden = !entryTarget;
+      document.getElementById('entryBtn').textContent =
+        info.role === 'owner' ? '进入充电请求与排队看板' : '进入桩群与容量配置';
+      document.getElementById('pendingText').hidden = Boolean(entryTarget);
       form.hidden = true;
       welcome.hidden = false;
     }
@@ -95,7 +100,7 @@
     });
 
     document.getElementById('entryBtn').addEventListener('click', () => {
-      location.href = '/capacity.html';
+      if (entryTarget) { location.href = entryTarget; }
     });
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {

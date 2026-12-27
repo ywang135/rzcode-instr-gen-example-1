@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>充电请求与排队看板 - 衡电社区充电桩有序充电控制软件</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f2f5f9; color: #1c2430; }
+    header { background: #fff; border-bottom: 1px solid #dde4ee; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; }
+    header strong { font-size: 16px; }
+    .nav-link { margin-right: 14px; color: #1e5fd6; text-decoration: none; font-size: 14px; }
+    main { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
+    .panel { background: #fff; border-radius: 8px; padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(20, 40, 70, 0.06); }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e8edf5; font-size: 13px; vertical-align: top; }
+    th { background: #f7f9fc; color: #5c6b7f; font-weight: 600; }
+    form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    label { font-size: 13px; font-weight: 600; }
+    input[type=number] { width: 140px; padding: 8px 10px; border: 1px solid #c8d2e0; border-radius: 6px; }
+    button { padding: 9px 14px; border: 0; border-radius: 6px; background: #1e5fd6; color: #fff; cursor: pointer; font-size: 13px; }
+    button.secondary { background: #e8edf5; color: #1c2430; }
+    button:disabled { opacity: 0.65; cursor: wait; }
+    .msg { min-height: 20px; margin-top: 10px; font-size: 13px; color: #c0342b; }
+    .msg.ok { color: #1d6b3a; }
+    .empty { padding: 24px; text-align: center; color: #5c6b7f; font-size: 14px; }
+    .reason { color: #5c6b7f; max-width: 320px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>充电请求与排队看板（SITE-A）</strong>
+    <div>
+      <a id="capacityLink" href="/capacity.html" class="nav-link" hidden>配置容量</a>
+      <button id="logoutBtn" class="secondary" type="button">退出登录</button>
+    </div>
+  </header>
+  <main>
+    <section class="panel">
+      <form id="requestForm" novalidate>
+        <label for="targetKwh">目标电量(kWh，5~100)</label>
+        <input id="targetKwh" type="number" min="5" max="100" step="0.001" required>
+        <label><input id="urgent" type="checkbox"> 申请紧急充电（需物业审批）</label>
+        <button id="submitBtn" type="submit">提交请求</button>
+      </form>
+      <div id="message" class="msg" role="status" aria-live="polite"></div>
+    </section>
+    <table aria-label="排队列表">
+      <thead><tr><th>序号</th><th>请求编号</th><th>业主标识</th><th>桩位</th><th>目标电量</th><th>紧急标记</th><th>预计配额</th><th>操作</th><th>决策理由</th></tr></thead>
+      <tbody id="requestRows"><tr><td colspan="9" class="empty">加载中</td></tr></tbody>
+    </table>
+  </main>
+  <script>
+    const state = { role: '', idemKey: '' };
+    const message = document.getElementById('message');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function showMessage(text, ok) {
+      message.textContent = text;
+      message.className = ok ? 'msg ok' : 'msg';
+    }
+
+    function urgentText(item) {
+      if (!item.urgent) return '未申请';
+      return item.urgent_approved ? '已审批插队' : '待审批';
+    }
+
+    function render(items) {
+      const rows = document.getElementById('requestRows');
+      rows.innerHTML = '';
+      if (!items.length) {
+        // 空队列显示明确提示，避免用户误以为页面加载失败
+        rows.innerHTML = '<tr><td colspan="9" class="empty">当前无排队请求</td></tr>';
+        return;
+      }
+      items.forEach((item) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + item.queue_position + '</td><td>' + item.request_no +
+          '</td><td>' + item.owner_ref + '</td><td>' + item.charger_code +
+          '</td><td>' + item.target_kwh + '</td><td>' + urgentText(item) +
+          '</td><td>' + (item.quota_kw === null ? '待计算' : item.quota_kw) + '</td><td></td><td class="reason"></td>';
+        const ops = tr.children[7];
+        // 仅物业管理员可对未审批的紧急标记执行审批，避免业主自行提权
+        if (state.role === 'property_admin' && item.urgent && !item.urgent_approved &&
+            (item.status === 'queued' || item.status === 'approved')) {
+          const btn = document.createElement('button');
+          btn.textContent = '审批插队';
+          btn.addEventListener('click', () => approve(item.id, true));
+          ops.appendChild(btn);
+        }
+        if ((item.status === 'queued' || item.status === 'approved') &&
+            (state.role === 'property_admin' || state.role === 'owner')) {
+          const cancel = document.createElement('button');
+          cancel.className = 'secondary';
+          cancel.textContent = '取消';
+          cancel.addEventListener('click', () => cancelRequest(item.id));
+          ops.appendChild(cancel);
+        }
+        let reasonText = '快照v' + item.snapshot_version;
+        if (item.reason_json) {
+          try { reasonText += ' | ' + JSON.parse(item.reason_json).detail; }
+          catch (err) { reasonText += ' | 理由解析失败'; }
+        }
+        tr.children[8].textContent = reasonText;
+        rows.appendChild(tr);
+      });
+    }
+
+    async function load() {
+      try {
+        const res = await fetch('/api/sites/SITE-A/requests', { credentials: 'same-origin' });
+        if (res.status === 401) { location.href = '/'; return; }
+        if (res.status === 403) { showMessage('当前角色无权查看排队看板'); return; }
+        if (!res.ok) { showMessage('加载失败，请稍后重试'); return; }
+        render(await res.json());
+        showMessage('', true);
+      } catch (err) {
+        showMessage('网络不可用，请稍后重试');
+      }
+    }
+
+    async function approve(id, approved) {
+      try {
+        // 审批成功后重新加载队列，使插队后的序号立即体现
+        const res = await fetch('/api/requests/' + id + '/urgent-approve', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approved })
+        });
+        if (!res.ok) { showMessage('审批失败，请刷新后重试'); return; }
+        showMessage('紧急标记已审批，队列已重排', true);
+        load();
+      } catch (err) {
+        showMessage('网络不可用，请稍后重试');
+      }
+    }
+
+    async function cancelRequest(id) {
+      // 取消属于业务敏感操作，提交前需二次确认
+      if (!window.confirm('确认取消该充电请求？')) return;
+      try {
+        const res = await fetch('/api/requests/' + id + '/cancel', {
+          method: 'POST', credentials: 'same-origin'
+        });
+        if (!res.ok) { showMessage('取消失败，请刷新后重试'); return; }
+        showMessage('请求已取消', true);
+        load();
+      } catch (err) {
+        showMessage('网络不可用，请稍后重试');
+      }
+    }
+
+    document.getElementById('requestForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      // 同一次提交重试复用幂等键，避免网络抖动产生重复请求
+      if (!state.idemKey) { state.idemKey = crypto.randomUUID(); }
+      submitBtn.disabled = true;
+      submitBtn.textContent = '提交中';
+      try {
+        const res = await fetch('/api/requests', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': state.idemKey },
+          body: JSON.stringify({
+            site_code: 'SITE-A',
+            target_kwh: Number(document.getElementById('targetKwh').value),
+            urgent: document.getElementById('urgent').checked
+          })
+        });
+        if (res.status === 401) { location.href = '/'; return; }
+        if (res.status === 403) { showMessage('当前角色无权提交请求'); return; }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showMessage(data.detail || '提交失败，请检查输入');
+          return;
+        }
+        const created = await res.json();
+        state.idemKey = '';
+        document.getElementById('targetKwh').value = '';
+        document.getElementById('urgent').checked = false;
+        showMessage('请求已受理：' + created.request_no + '，排队序号 ' + created.queue_position, true);
+        load();
+      } catch (err) {
+        showMessage('网络不可用，请稍后重试');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '提交请求';
+      }
+    });
+
+    async function init() {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (res.status === 401) { location.href = '/'; return; }
+        const info = await res.json();
+        state.role = info.role;
+        document.getElementById('capacityLink').hidden = info.role !== 'property_admin';
+        load();
+      } catch (err) {
+        showMessage('网络不可用，请稍后重试');
+      }
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      location.href = '/';
+    });
+    init();
+  </script>
+</body>
+</html>

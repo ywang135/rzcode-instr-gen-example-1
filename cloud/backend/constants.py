@@ -14,6 +14,8 @@ CHARGER_RATED_MIN_KW = Decimal("3.50")
 CHARGER_RATED_MAX_KW = Decimal("60.00")
 # 功率统一保留2位小数，避免二进制浮点在累计配额时产生漂移
 KW_QUANT = Decimal("0.01")
+# 电量统一保留3位小数
+KWH_QUANT = Decimal("0.001")
 
 
 class ChargerStatus(str, Enum):
