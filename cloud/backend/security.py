@@ -39,6 +39,7 @@ def check_password_policy(password: str) -> None:
 
 def hash_password(password: str) -> str:
     check_password_policy(password)
+    # 哈希结果自带算法标记与随机盐，数据库只保留这一列即可完成校验
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(password.encode("utf-8"), salt).decode("ascii")
 

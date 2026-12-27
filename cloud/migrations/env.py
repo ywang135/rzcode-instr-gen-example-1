@@ -19,6 +19,7 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
+    # 测试通过 attributes 注入临时库地址，部署时由配置模块统一提供
     return str(config.attributes.get("database_url") or load_settings().database_url)
 
 

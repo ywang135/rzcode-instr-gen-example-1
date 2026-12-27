@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>桩群与容量配置 - 衡电社区充电桩有序充电控制软件</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f2f5f9; color: #1c2430; }
+    header { background: #fff; border-bottom: 1px solid #dde4ee; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; }
+    header strong { font-size: 16px; }
+    main { max-width: 980px; margin: 24px auto; padding: 0 20px; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+    .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 2px 10px rgba(20, 40, 70, 0.06); }
+    .card span { display: block; font-size: 13px; color: #5c6b7f; }
+    .card strong { display: block; margin-top: 6px; font-size: 22px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid #e8edf5; font-size: 14px; }
+    th { background: #f7f9fc; color: #5c6b7f; font-weight: 600; }
+    form { margin-top: 22px; background: #fff; padding: 20px; border-radius: 8px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+    input { width: 220px; padding: 9px 10px; border: 1px solid #c8d2e0; border-radius: 6px; font-size: 14px; }
+    .actions { margin-top: 18px; display: flex; gap: 10px; align-items: center; }
+    button { padding: 10px 18px; border: 0; border-radius: 6px; background: #1e5fd6; color: #fff; cursor: pointer; font-size: 14px; }
+    button.secondary { background: #e8edf5; color: #1c2430; }
+    button:disabled { opacity: 0.65; cursor: wait; }
+    .msg { margin-top: 12px; font-size: 13px; color: #c0342b; min-height: 18px; }
+    .msg.ok { color: #1d6b3a; }
+    .empty { padding: 20px; text-align: center; color: #5c6b7f; font-size: 14px; }
+    .skeleton { color: #8a97a8; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>桩群与容量配置（SITE-A）</strong>
+    <button id="logoutBtn" class="secondary" type="button">退出登录</button>
+  </header>
+  <main>
+    <!-- 概况卡展示容量上限、在充功率、剩余可分配功率与快照版本四项 -->
+    <section class="cards" aria-label="站点概况">
+      <div class="card"><span>当前容量上限</span><strong id="limitKw" class="skeleton">加载中</strong></div>
+      <div class="card"><span>在充总功率</span><strong id="activeKw" class="skeleton">加载中</strong></div>
+      <div class="card"><span>剩余可分配功率</span><strong id="remainingKw" class="skeleton">加载中</strong></div>
+      <div class="card"><span>快照版本</span><strong id="version" class="skeleton">加载中</strong></div>
+    </section>
+    <table aria-label="桩群表格">
+      <thead><tr><th>桩编号</th><th>额定功率(kW)</th><th>阶段约束</th><th>状态</th></tr></thead>
+      <tbody id="chargerRows"><tr><td colspan="4" class="empty">加载中</td></tr></tbody>
+    </table>
+    <form id="capacityForm" novalidate>
+      <label for="limitInput">容量上限（30.00~2000.00 kW）</label>
+      <input id="limitInput" type="number" min="30" max="2000" step="0.01" required>
+      <div id="ratedInputs"></div>
+      <div class="actions">
+        <!-- 保存期间禁用按钮，避免同一快照版本被连续提交两次 -->
+        <button id="saveBtn" type="submit">保存容量快照</button>
+        <button id="reloadBtn" class="secondary" type="button">刷新</button>
+      </div>
+      <div id="message" class="msg" role="status" aria-live="polite"></div>
+    </form>
+  </main>
+  <script>
+    const state = { snapshot: null };
+    const statusNames = { idle: '空闲', queued: '排队中', charging: '充电中', protected: '保护中', locked: '已冻结' };
+    const message = document.getElementById('message');
+    const saveBtn = document.getElementById('saveBtn');
+
+    function showMessage(text, ok) {
+      message.textContent = text;
+      message.className = ok ? 'msg ok' : 'msg';
+    }
+
+    function render(snapshot) {
+      state.snapshot = snapshot;
+      document.getElementById('limitKw').textContent = Number(snapshot.transformer_limit_kw).toFixed(2) + ' kW';
+      document.getElementById('activeKw').textContent = Number(snapshot.active_power_kw).toFixed(2) + ' kW';
+      document.getElementById('remainingKw').textContent = Number(snapshot.remaining_kw).toFixed(2) + ' kW';
+      document.getElementById('version').textContent = 'v' + snapshot.snapshot_version;
+      document.getElementById('limitInput').value = Number(snapshot.transformer_limit_kw).toFixed(2);
+      // 每次渲染重建额定功率输入，保证表单行与当前快照版本一一对应
+      const rows = document.getElementById('chargerRows');
+      const rated = document.getElementById('ratedInputs');
+      rows.innerHTML = '';
+      rated.innerHTML = '';
+      if (!snapshot.chargers.length) {
+        // 空桩列表单独显示空状态，避免表格留下无意义的空白行
+        rows.innerHTML = '<tr><td colspan="4" class="empty">暂无桩群档案</td></tr>';
+        return;
+      }
+      snapshot.chargers.forEach((charger, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + charger.code + '</td><td>' + Number(charger.rated_kw).toFixed(2) +
+          '</td><td>' + charger.stage_constraint + '</td><td>' + (statusNames[charger.status] || charger.status) + '</td>';
+        rows.appendChild(tr);
+        const label = document.createElement('label');
+        label.textContent = '桩 ' + charger.code + ' 额定功率(kW)';
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '3.5';
+        input.max = '60';
+        input.step = '0.01';
+        input.required = true;
+        input.value = Number(charger.rated_kw).toFixed(2);
+        input.dataset.index = String(index);
+        label.appendChild(input);
+        rated.appendChild(label);
+      });
+    }
+
+    async function load() {
+      try {
+        const res = await fetch('/api/sites/SITE-A/capacity', { credentials: 'same-origin' });
+        // 401 表示会话已失效，回到登录页重新认证后再返回配置页
+        if (res.status === 401) { location.href = '/'; return; }
+        if (res.status === 403) { showMessage('当前角色无权查看容量配置'); return; }
+        if (!res.ok) { showMessage('加载失败，请稍后重试'); return; }
+        render(await res.json());
+        showMessage('', true);
+      } catch (err) {
+        showMessage('无法连接服务，请稍后重试');
+      }
+    }
+
+    document.getElementById('capacityForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!state.snapshot) return;
+      const limit = Number(document.getElementById('limitInput').value);
+      // 保存前二次确认，并携带当前快照版本防止覆盖他人的并发修改
+      if (!window.confirm('保存容量快照将影响在充桩配额，确认继续？')) return;
+      const chargers = state.snapshot.chargers.map((charger, index) => ({
+        code: charger.code,
+        rated_kw: Number(document.querySelectorAll('#ratedInputs input')[index].value),
+        stage_constraint: charger.stage_constraint,
+        status: charger.status
+      }));
+      saveBtn.disabled = true;
+      try {
+        const res = await fetch('/api/sites/SITE-A/capacity', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transformer_limit_kw: limit, snapshot_version: state.snapshot.snapshot_version, chargers })
+        });
+        // 401 表示会话已失效，回到登录页重新认证后再返回配置页
+        if (res.status === 401) { location.href = '/'; return; }
+        // 409 表示快照已被其他操作更新，不自动重试覆盖，交由用户刷新后确认
+        if (res.status === 409) { showMessage('快照版本已变更，请刷新后重试'); return; }
+        if (res.status === 403) { showMessage('当前角色无权修改容量配置'); return; }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showMessage(data.detail || '参数校验失败，请检查输入');
+          return;
+        }
+        render(await res.json());
+        showMessage('容量快照已保存', true);
+      } catch (err) {
+        showMessage('无法连接服务，请稍后重试');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('reloadBtn').addEventListener('click', load);
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      location.href = '/';
+    });
+    load();
+  </script>
+</body>
+</html>

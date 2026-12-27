@@ -9,6 +9,7 @@ from pathlib import Path
 
 CLOUD_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE_URL = f"sqlite:///{CLOUD_ROOT / 'dev.db'}"
+# 默认仅监听本地回环地址，未显式配置时不会暴露到局域网
 DEFAULT_APP_HOST = "127.0.0.1"
 DEFAULT_APP_PORT = 8000
 DEFAULT_MQTT_HOST = "127.0.0.1"

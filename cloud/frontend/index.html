@@ -34,6 +34,8 @@
     <section id="welcome" hidden>
       <p class="ok">登录成功，当前账号：<strong id="usernameText"></strong></p>
       <span id="roleTag" class="role-tag"></span>
+      <p id="pendingText" class="sub" hidden>当前角色暂无可用页面</p>
+      <button id="entryBtn" type="button" hidden>进入桩群与容量配置</button>
       <button id="logoutBtn" type="button">退出登录</button>
     </section>
   </main>
@@ -52,6 +54,8 @@
     function showWelcome(info) {
       document.getElementById('usernameText').textContent = info.username;
       document.getElementById('roleTag').textContent = roleNames[info.role] || info.role;
+      document.getElementById('entryBtn').hidden = info.role !== 'property_admin';
+      document.getElementById('pendingText').hidden = info.role === 'property_admin';
       form.hidden = true;
       welcome.hidden = false;
     }
@@ -88,6 +92,10 @@
         submitBtn.disabled = false;
         submitBtn.textContent = '登录';
       }
+    });
+
+    document.getElementById('entryBtn').addEventListener('click', () => {
+      location.href = '/capacity.html';
     });
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
