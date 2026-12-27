@@ -45,11 +45,16 @@ bash scripts/replay_smoke.sh
 bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim
 bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
 bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
+
+# 4. 交付冒烟（临时库与临时端口，脚本自动清理）
+bash scripts/smoke_e2e.sh
 ```
 
 在 Linux 主机上等价命令为 `west build -b native_sim/native/64 firmware -d build/native_sim`（需 `ZEPHYR_TOOLCHAIN_VARIANT=host`），ztest 通过构建 `firmware/tests` 并运行 `build/native_sim_tests/zephyr/zephyr.exe` 执行；Zephyr 4.5.0 不提供 `west test` 子命令。`scripts/hedian_west.sh` 挂载项目目录到 Linux 容器并复用宿主机代理，首次执行会构建 `hedian-zephyr-build:local` 镜像，包含 cmake、ninja、gcc、dtc、west 及 Python 依赖；构建产物仍写入项目内 `build/`。
 
 `scripts/replay_smoke.sh` 启动 `eclipse-mosquitto:2` 容器（2.1.4），以订阅/发布方式模拟断网重放的 4 次上报（含 1 次重复），把收到的 JSON 转发到云端 `/api/telemetry`，并核对干净库中只落 3 条遥测、去重计数 1、工单 1 条。脚本自动清理容器与临时数据库，端口使用 1883 与 18010。
+
+`scripts/smoke_e2e.sh` 是最终交付冒烟入口，依次执行固件构建与全链路 ztest、M01~M05 迁移、`ruff`/`pytest`、种子数据与服务启动，再走「容量配置 → 请求排队与自动分配留痕 → 遥测受理与去重 → 保护事件工单流转 → 审计记录」，最后直接查库核对行数与 60.00 kW 容量约束，输出各步骤 PASS 汇总。脚本使用临时 SQLite 库与 18011 端口（可用 `SMOKE_APP_PORT` 调整），退出时自动清理；没有 Docker 环境时用 `SKIP_FIRMWARE=1 bash scripts/smoke_e2e.sh` 只跑云端部分。验收结果记录到 `docs/development-progress.md` 的「验收结果记录位置」，质检阶段另见 `docs/quality-report.md`。
 
 ## 4. 向 Code Agent 提供项目
 
@@ -72,7 +77,7 @@ bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
 3. 执行 `verification` 中的全部命令，确认 `AC-xx` 的预期结果可观察。
 4. 按 `conventional` 方案编写提交说明，使用提交当时的真实 Git 身份与时间提交，不按 `planned_at` 改写元数据。
 5. 把完整 40 位提交哈希写入 `docs/06-git-commit-plan.json` 对应 `commit_id`，并在 `docs/development-progress.md` 记录状态、哈希与证据。
-6. 未完成功能通过 `FEATURE_AUTO_DISPATCH`、`FEATURE_PROTECTION`、`FEATURE_CLOUD_SYNC` 默认关闭隐藏，由 C11/C12 单独打开。
+6. 交付态 `FEATURE_AUTO_DISPATCH`、`FEATURE_CLOUD_SYNC` 与固件侧 `HEDIAN_FEATURE_*` 默认开启；现场回滚可单独设置 `FEATURE_AUTO_DISPATCH=false`、`FEATURE_CLOUD_SYNC=false` 或关闭对应固件宏，关闭后仍须通过全链路 ztest 再交付。
 
 中断恢复：先运行 `python3 <技能目录>/scripts/project_status.py <项目根目录> --format markdown` 与 `git status`，核对真实提交与未提交改动，再从下一目标继续。代码与方案不一致时，先修订指导文件与验收用例，再继续实现，不改写已有 Git 历史。
 
@@ -88,7 +93,9 @@ cd cloud && uv run alembic upgrade head && uv run alembic check && uv run pytest
 cd .. && bash scripts/smoke_e2e.sh
 ```
 
-质检阶段由 `/rzcode-instr-gen 检查` 生成 `docs/quality-report.md`，记录检查证据、问题及修复建议；通过后可使用软宝宝生成源代码文档并做 AIGC 检查。本指导文件只提供材料辅助，不承诺软著登记结果。
+质检阶段由 `/rzcode-instr-gen 检查` 生成 `docs/quality-report.md`，记录检查证据、问题及修复建议；通过后可使用软宝宝生成源代码文档并做 AIGC 检查。
+
+最终交付的验收结果按链路记录：固件侧 ztest 输出日志与 `firmware/tests/` 用例清单、云端 pytest 输出日志与 `cloud/migrations/versions/` 迁移记录、端到端 `bash scripts/replay_smoke.sh` 与 `bash scripts/smoke_e2e.sh` 执行输出，汇总写入 `docs/development-progress.md` 的「验收结果记录位置」与各目标「证据」列，质检阶段再并入 `docs/quality-report.md`。本指导文件只提供材料辅助，不承诺软著登记结果。
 
 ## 7. 常见问题
 

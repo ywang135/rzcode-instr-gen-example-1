@@ -23,10 +23,26 @@ SESSION_COOKIE_NAME = "hedian_session"
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 64
 MAX_BCRYPT_BYTES = 72
-# 自动配额下发在C06保持关闭，仅受理请求并记录决策理由
-FEATURE_AUTO_DISPATCH = False
-# 云端同步入口在固件MQTT客户端接入前保持隐藏，避免暴露半成品链路
-FEATURE_CLOUD_SYNC = False
+# 交付态默认开启，保留环境变量用于现场回滚；开关在进程启动时读取一次
+DEFAULT_FEATURE_AUTO_DISPATCH = True
+DEFAULT_FEATURE_CLOUD_SYNC = True
+
+
+def _parse_flag(raw: str, default: bool) -> bool:
+    value = raw.strip().lower()
+    if value in ("", "1", "true", "yes", "on"):
+        return default if value == "" else True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(f"配置错误：功能开关须为 true/false，收到 {raw}")
+
+
+FEATURE_AUTO_DISPATCH = _parse_flag(
+    os.environ.get("FEATURE_AUTO_DISPATCH", ""), DEFAULT_FEATURE_AUTO_DISPATCH
+)
+FEATURE_CLOUD_SYNC = _parse_flag(
+    os.environ.get("FEATURE_CLOUD_SYNC", ""), DEFAULT_FEATURE_CLOUD_SYNC
+)
 
 SEED_PASSWORD_KEYS = (
     "SEED_ADMIN_PASSWORD",

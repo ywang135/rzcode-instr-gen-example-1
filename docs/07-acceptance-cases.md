@@ -105,5 +105,5 @@
 
 - 前置条件：AC-01~AC-11 全部通过；C11、C12 已把 `FEATURE_AUTO_DISPATCH`、`FEATURE_PROTECTION`、`FEATURE_CLOUD_SYNC` 默认值改为 `true`。
 - 测试数据：站点容量 60.00 kW、3 台桩、2 条充电请求、1 条带保护事件的遥测。
-- 操作步骤：执行 `west build -b native_sim firmware -d build/native_sim`、`west test -b native_sim firmware`、`uv run alembic upgrade head`、`uv run pytest`、`uv run uvicorn backend.main:app --port 8000`，最后运行 `scripts/smoke_e2e.sh`。
-- 预期结果：全部命令退出码为 0；UI-01~UI-06 入口可用且无半成品功能开关入口；完整流程「提交请求 → 排队与自动分配 → 会话启充 → 遥测上报与去重 → 保护事件与工单」可观察并落库；总功率不超过 60.00 kW；脚本输出各步骤 PASS 汇总。
+- 操作步骤：执行 `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim`、`bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests`、`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe`、`uv run alembic upgrade head`、`uv run pytest`，最后运行 `bash scripts/smoke_e2e.sh`（脚本内部启动 uvicorn 并执行核心流程，退出时清理临时库与进程；无 Docker 时可用 `SKIP_FIRMWARE=1` 只跑云端部分）。
+- 预期结果：全部命令退出码为 0；`GET /api/features` 返回 `auto_dispatch=true` 与 `cloud_sync=true`；UI-01~UI-06 入口可用且同步状态入口不再隐藏；完整流程「容量配置 → 提交请求 → 排队与自动分配 → 遥测上报与去重 → 保护事件与工单 → 审计记录」可观察并落库；总功率不超过 60.00 kW；脚本输出各步骤 PASS 汇总，末尾为 8 项全部通过。

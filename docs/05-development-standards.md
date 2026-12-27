@@ -92,6 +92,8 @@ ruff check cloud/ && ruff format --check cloud/
 
 C11 之后固件侧三项开关默认开启（`HEDIAN_FEATURE_*` 为 `1`），入口不再用条件编译隐藏；开关宏保留用于现场回滚时单独关闭，关闭后仍须通过全链路 ztest 再交付。
 
+C12 之后云端 `FEATURE_AUTO_DISPATCH` 与 `FEATURE_CLOUD_SYNC` 由 `backend/config.py` 的交付态默认值开启，进程启动时读取一次；设置同名环境变量为 `false` 可单独回滚，非法取值直接报配置错误。`/api/features` 对外暴露当前开关，前端同步状态入口据此显示，关闭后仍须跑通 `bash scripts/smoke_e2e.sh` 的云端部分再交付。
+
 ## 10. Git 提交说明与协作规范
 
 - 创意阶段选定 `message_style`：`conventional`；主题模板 `{type}({scope}): {description}`，示例 `feat(power): 增加按负荷的动态功率分配`；主题不超过 50 字（最长 72 字符），正文仅在主题无法覆盖必要事实时添加，空一行后用 `* ` 分项。

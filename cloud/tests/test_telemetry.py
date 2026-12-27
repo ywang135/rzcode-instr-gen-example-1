@@ -224,8 +224,8 @@ def test_contract_validation_permissions_and_ui(client: TestClient) -> None:
     )
     assert client.get("/api/telemetry", params={"level": "critical"}).status_code == 422
     assert client.get("/api/telemetry").json() == []
-    # 固件链路接入前两个开关都必须保持关闭
-    assert client.get("/api/features").json() == {"auto_dispatch": False, "cloud_sync": False}
+    # 固件链路接入后两项开关按交付态默认开启，回滚由环境变量单独关闭
+    assert client.get("/api/features").json() == {"auto_dispatch": True, "cloud_sync": True}
     for page, marker in (("/telemetry.html", "所选条件下无遥测记录"), ("/orders.html", "暂无工单")):
         res = client.get(page)
         assert res.status_code == 200
