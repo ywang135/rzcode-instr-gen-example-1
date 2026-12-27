@@ -22,7 +22,7 @@
 | 操作系统 | macOS 或 Linux（arm64/x86_64） | macOS arm64 |
 | Python | 3.13.12，uv 0.12.19 | 已安装 |
 | 固件工具链 | Zephyr RTOS 4.5.0、west、ninja、Zephyr SDK、cmake、clang | cmake 4.3.2 与 clang 21 已安装；west、ninja、SDK 未安装 |
-| 消息代理 | Eclipse Mosquitto 2.1.4 | 需本地安装与启动 |
+| 消息代理 | Eclipse Mosquitto 2.1.4 | 由 `eclipse-mosquitto:2` 容器提供 2.1.4，联调时启动 |
 | 云端依赖 | FastAPI 0.168.5、SQLAlchemy 2.1.10、Alembic 1.20.1 等 | 由 `uv sync` 在 `cloud/.venv` 安装 |
 | 硬件 | 开发阶段 `native_sim` 仿真；交付阶段支持 Zephyr 的板卡与电气测试环境 | 板卡型号于 C01 确认 |
 
@@ -37,8 +37,8 @@ cp .env.example .env          # 按部署环境填写，不提交 .env
 uv run alembic upgrade head
 uv run python -m backend.seed
 
-# 2. 本地 MQTT 代理（macOS，需已安装 Mosquitto）
-mosquitto -c /opt/homebrew/etc/mosquitto/mosquitto.conf
+# 2. 本地 MQTT 代理与断网重放联调（Docker 提供 Mosquitto 2.1.4）
+bash scripts/replay_smoke.sh
 
 # 3. 固件构建与仿真测试（在项目根目录，C01 完成 SDK 与板卡核验后）
 # Linux主机直接执行west；macOS上native_sim仅支持Linux，用封装脚本调用同一west命令
@@ -48,6 +48,8 @@ bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
 ```
 
 在 Linux 主机上等价命令为 `west build -b native_sim/native/64 firmware -d build/native_sim`（需 `ZEPHYR_TOOLCHAIN_VARIANT=host`），ztest 通过构建 `firmware/tests` 并运行 `build/native_sim_tests/zephyr/zephyr.exe` 执行；Zephyr 4.5.0 不提供 `west test` 子命令。`scripts/hedian_west.sh` 挂载项目目录到 Linux 容器并复用宿主机代理，首次执行会构建 `hedian-zephyr-build:local` 镜像，包含 cmake、ninja、gcc、dtc、west 及 Python 依赖；构建产物仍写入项目内 `build/`。
+
+`scripts/replay_smoke.sh` 启动 `eclipse-mosquitto:2` 容器（2.1.4），以订阅/发布方式模拟断网重放的 4 次上报（含 1 次重复），把收到的 JSON 转发到云端 `/api/telemetry`，并核对干净库中只落 3 条遥测、去重计数 1、工单 1 条。脚本自动清理容器与临时数据库，端口使用 1883 与 18010。
 
 ## 4. 向 Code Agent 提供项目
 

@@ -73,6 +73,9 @@ west build -b native_sim/native/64 firmware -d build/native_sim
 west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
 bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
 
+# 断网重放联调（MQTT 代理、迁移、云端服务与落库核对）
+bash scripts/replay_smoke.sh
+
 # 代码检查
 ruff check cloud/ && ruff format --check cloud/
 ```

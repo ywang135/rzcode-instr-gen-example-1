@@ -9,4 +9,6 @@ target_sources(app PRIVATE
   src/queue/fair_queue.c
   src/power_allocator/power_allocator.c
   src/protection/protection_sm.c
+  src/telemetry/telemetry.c
+  src/mqtt_client/mqtt_client.c
 )

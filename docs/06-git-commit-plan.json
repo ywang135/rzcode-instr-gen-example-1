@@ -452,7 +452,7 @@
       "acceptance": [
         "AC-09"
       ],
-      "commit_id": null
+      "commit_id": "f34e60c3df27534e0e4c3c5a2cf15c3d717f803b"
     },
     {
       "id": "C09",
@@ -498,9 +498,9 @@
       ],
       "database_change": "无",
       "verification": [
-        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
         "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe",
-        "启动本机 Mosquitto 后执行联调重放脚本"
+        "bash scripts/replay_smoke.sh"
       ],
       "acceptance": [
         "AC-10"

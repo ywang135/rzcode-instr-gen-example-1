@@ -91,7 +91,7 @@
 
 - 前置条件：AC-09 通过，C09 已实现固件 MQTT 重放与本地队列快照。
 - 测试数据：断网期间 3 条遥测（sequence 1~3，其中 sequence 2 重复入队一次）、断网前队列快照 `[R1,R2,R3]`、本地 Mosquitto 2.1.4 运行在 `127.0.0.1:1883`。
-- 操作步骤：ztest 模拟断网入队与重连重放；联调时启动 Mosquitto 与云端服务，观察 4 次上报（含 1 次重复）后的数据库与队列记录。
+- 操作步骤：执行 `bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 由 ztest 模拟断网入队与重连重放；执行 `bash scripts/replay_smoke.sh` 启动 Mosquitto 容器与云端服务，订阅并发布 4 条消息（含 1 次重复）后转发至 `/api/telemetry` 并核对落库与队列记录。
 - 预期结果：固件按 sequence 递增重放且重连后本地队列清空；云端仅落库 3 条遥测，重复的那条记入 `sync_dedup`；队列重建顺序与断网前一致，无请求丢失。
 
 ## 12. AC-11 运维监控台与审计记录
