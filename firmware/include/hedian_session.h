@@ -41,5 +41,9 @@ int hedian_session_transition_reason(hedian_session_t *session,
 				     uint32_t now_min);
 /* 返回桩端显示用的状态名称，未知状态返回"未知" */
 const char *hedian_session_state_name(hedian_session_state_t state);
+/* 安全停机直接进入锁定并记录事件，供保护模块与现场校验失败时调用 */
+int hedian_session_force_lock(hedian_session_t *session, const char *reason, uint32_t now_min);
+/* 校验请求编号与目标电量(单位0.001kWh)，非法返回-EINVAL */
+int hedian_validate_request_fields(const char *request_id, uint32_t target_kwh_x1000);
 
 #endif

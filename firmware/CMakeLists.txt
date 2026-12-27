@@ -8,4 +8,5 @@ target_sources(app PRIVATE
   src/session/session_sm.c
   src/queue/fair_queue.c
   src/power_allocator/power_allocator.c
+  src/protection/protection_sm.c
 )

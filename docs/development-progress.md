@@ -5,8 +5,8 @@
 - 项目根目录：`/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件`
 - 计划版本：草稿（`docs/06-git-commit-plan.json`，`message_style: conventional`）
 - 初始化时间：2026-12-27T13:45:13+08:00
-- 总体状态：进行中（C01~C06 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
-- 下一目标：C07 实现分级保护与掉电续充（计划作者王屹）
+- 总体状态：进行中（C01~C07 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
+- 下一目标：C08 实现遥测契约、幂等去重与工单记录（计划作者朱思玛）
 
 本文件只记录已实际执行并留下证据的结果。后续以代码、测试结果和 Git 提交哈希为证据，不手工把计划改成完成；`commit_id` 仅填写真实 40 位小写哈希。
 
@@ -27,7 +27,7 @@
 | C04 | 实现会话状态机与公平队列 | 已完成 | C01 | AC-04 | 待回填（提交后写入） | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `SUITE PASS - 100.00% [hedian_queue]: pass = 3, fail = 0`、`SUITE PASS - 100.00% [session_sm]: pass = 2, fail = 0`、`PROJECT EXECUTION SUCCESSFUL`；固件启动日志 `固件启动完成,会话=INIT-SESSION,状态=0(待机),队列=0`；`FEATURE_CLOUD_SYNC=0` 默认关闭云端同步入口 |
 | C05 | 实现动态功率分配与理由输出 | 已完成 | C04 | AC-05 | 待回填（提交后写入） | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[session_sm] pass=2`、`PROJECT EXECUTION SUCCESSFUL`；相同输入逐字段一致，30.00kW 与 15.00kW 两档均不越限，恒压桩按70%降额且零配额带淘汰理由；`FEATURE_AUTO_DISPATCH=0` 默认关闭自动分配入口 |
 | C06 | 实现云端请求受理与决策留痕 | 已完成 | C03 | AC-06 | 待回填（提交后写入） | `uv run alembic upgrade head` 执行 M03；`uv run alembic check` 无新增变更；`uv run pytest -q` 16 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：首次提交 `201` 返回 `REQ-*` 与排队序号 1，同幂等键重复提交 `200` 且编号一致；未审批紧急标记不插队，物业审批后 `urgent_approved=true`、`queue_position=1` 且 `dispatch_decisions` 追加 `urgent_approve` 理由 JSON、`snapshot_version=1`；`GET /requests.html` 200；`FEATURE_AUTO_DISPATCH=false` 默认关闭自动配额下发 |
-| C07 | 实现分级保护与掉电续充 | 未开始 | C05 | AC-07、AC-08 | 空 | 尚无 |
+| C07 | 实现分级保护与掉电续充 | 已完成 | C05 | AC-07、AC-08 | 待回填（提交后写入） | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[protection] pass=5`、`[session_sm] pass=2`、`PROJECT EXECUTION SUCCESSFUL`；1.15倍过流降额不停机、1.05倍过温与接地停机锁定、双缓冲掉电现场CRC校验与安全续充、损坏现场拒绝续充并安全停机、非法电量与空标识返回-EINVAL；`FEATURE_PROTECTION=0` 默认关闭保护联动入口 |
 | C08 | 实现遥测契约、幂等去重与工单记录 | 未开始 | C06 | AC-09 | 空 | 尚无 |
 | C09 | 实现固件 MQTT 遥测与断网重放 | 未开始 | C07、C08 | AC-10 | 空 | 尚无 |
 | C10 | 实现运维监控台与审计记录 | 未开始 | C08 | AC-11 | 空 | 尚无 |

@@ -9,5 +9,7 @@ target_sources(app PRIVATE
   ../src/session/session_sm.c
   ../src/queue/fair_queue.c
   src/test_power_allocator.c
+  src/test_protection.c
   ../src/power_allocator/power_allocator.c
+  ../src/protection/protection_sm.c
 )
