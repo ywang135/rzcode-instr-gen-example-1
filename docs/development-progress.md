@@ -5,8 +5,8 @@
 - 项目根目录：`/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件`
 - 计划版本：草稿（`docs/06-git-commit-plan.json`，`message_style: conventional`）
 - 初始化时间：2026-12-27T13:45:13+08:00
-- 总体状态：进行中（C01~C04 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
-- 下一目标：C05 实现动态功率分配与理由输出（计划作者王屹）
+- 总体状态：进行中（C01~C05 已完成；按新版 SKILL-3 根据提交计划中的提交者身份更新 git config 后提交）
+- 下一目标：C06 实现云端请求受理与决策留痕（计划作者朱思玛）
 
 本文件只记录已实际执行并留下证据的结果。后续以代码、测试结果和 Git 提交哈希为证据，不手工把计划改成完成；`commit_id` 仅填写真实 40 位小写哈希。
 
@@ -25,7 +25,7 @@
 | C02 | 建立云端骨架、登录与 M01 迁移 | 已完成 | C01 | AC-02 | 28af62f95de72dc39b615c600d4622a31981f627 | `uv sync` 通过；`uv run alembic upgrade head` 执行 M01；`uv run alembic check` 无新增变更；`uv run pytest tests/test_auth.py -q` 5 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：`GET /health` 200 `{"status":"ok"}`、`POST /api/auth/login` 200 且返回 HttpOnly/SameSite=lax 会话 Cookie、`GET /api/auth/me` 200、错误口令 401 `{"detail":"用户名或密码错误"}`、`GET /` 200 提供 UI-01 |
 | C03 | 实现桩群与容量配置 | 已完成 | C02 | AC-03 | 待回填（提交后写入） | `uv run alembic upgrade head` 执行 M02；`uv run alembic check` 无新增变更；`uv run pytest -q` 11 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：GET `/api/sites/SITE-A/capacity` 200 返回 4 台桩与 `remaining_kw=120.00`；合法更新 200 且 `snapshot_version` 1→2；`transformer_limit_kw=10` 与 `rated_kw=200` 均 422；旧版本 409「快照版本已变更，请刷新后重试」；业主提交 403；GET `/capacity.html` 200 |
 | C04 | 实现会话状态机与公平队列 | 已完成 | C01 | AC-04 | 待回填（提交后写入） | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `SUITE PASS - 100.00% [hedian_queue]: pass = 3, fail = 0`、`SUITE PASS - 100.00% [session_sm]: pass = 2, fail = 0`、`PROJECT EXECUTION SUCCESSFUL`；固件启动日志 `固件启动完成,会话=INIT-SESSION,状态=0(待机),队列=0`；`FEATURE_CLOUD_SYNC=0` 默认关闭云端同步入口 |
-| C05 | 实现动态功率分配与理由输出 | 未开始 | C04 | AC-05 | 空 | 尚无 |
+| C05 | 实现动态功率分配与理由输出 | 已完成 | C04 | AC-05 | 待回填（提交后写入） | `bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与固件构建退出码 0；`bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe` 输出 `[hedian_queue] pass=3`、`[power_allocator] pass=4`、`[session_sm] pass=2`、`PROJECT EXECUTION SUCCESSFUL`；相同输入逐字段一致，30.00kW 与 15.00kW 两档均不越限，恒压桩按70%降额且零配额带淘汰理由；`FEATURE_AUTO_DISPATCH=0` 默认关闭自动分配入口 |
 | C06 | 实现云端请求受理与决策留痕 | 未开始 | C03 | AC-06 | 空 | 尚无 |
 | C07 | 实现分级保护与掉电续充 | 未开始 | C05 | AC-07、AC-08 | 空 | 尚无 |
 | C08 | 实现遥测契约、幂等去重与工单记录 | 未开始 | C06 | AC-09 | 空 | 尚无 |

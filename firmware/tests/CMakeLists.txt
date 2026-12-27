@@ -8,4 +8,6 @@ target_sources(app PRIVATE
   src/test_queue.c
   ../src/session/session_sm.c
   ../src/queue/fair_queue.c
+  src/test_power_allocator.c
+  ../src/power_allocator/power_allocator.c
 )

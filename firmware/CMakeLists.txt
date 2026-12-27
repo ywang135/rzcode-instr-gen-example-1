@@ -7,4 +7,5 @@ target_sources(app PRIVATE
   src/main.c
   src/session/session_sm.c
   src/queue/fair_queue.c
+  src/power_allocator/power_allocator.c
 )
