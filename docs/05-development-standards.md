@@ -39,7 +39,7 @@
 - 功率统一 kW（2 位小数），电量统一 kWh（3 位小数），时间统一 UTC ISO 8601，界面按 `+08:00` 显示；固件内部功率可用 W 整数计算，输出前转换并记录换算规则。
 - 容量上限、保护阈值、排队超时阈值等集中在 `firmware/include/hedian_config.h` 与 `cloud/backend/config.py`，禁止散落魔法数字。
 - 配置分层：默认值在代码内 → 本地 `.env`（不提交）→ 环境变量覆盖；提交 `cloud/.env.example` 仅含键名与示例值，不含真实秘密。
-- 配置键名：`DATABASE_URL`、`APP_HOST`、`APP_PORT`、`LOG_LEVEL`、`MQTT_HOST`、`MQTT_PORT`、`MQTT_USER`、`MQTT_PASSWORD`、`SEED_ADMIN_PASSWORD`、`BOARD`、`ZEPHYR_SDK_INSTALL_DIR`。
+- 配置键名：`DATABASE_URL`、`APP_HOST`、`APP_PORT`、`LOG_LEVEL`、`MQTT_HOST`、`MQTT_PORT`、`MQTT_USER`、`MQTT_PASSWORD`、`SESSION_SECRET`、`SEED_ADMIN_PASSWORD`、`SEED_OWNER_PASSWORD`、`SEED_OPS_PASSWORD`、`BOARD`、`ZEPHYR_SDK_INSTALL_DIR`。
 - 启动时校验必填配置与数值范围，校验失败立即退出并打印缺项键名，不静默使用不安全的默认值。
 
 ## 6. 输入校验、认证授权与幂等

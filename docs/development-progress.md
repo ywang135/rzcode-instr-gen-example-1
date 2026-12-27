@@ -5,8 +5,8 @@
 - 项目根目录：`/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件`
 - 计划版本：草稿（`docs/06-git-commit-plan.json`，`message_style: conventional`）
 - 初始化时间：2026-12-27T13:45:13+08:00
-- 总体状态：进行中（C01 验证通过，待提交）
-- 下一目标：C01 建立 Zephyr 固件骨架与 native_sim 仿真；完成后为 C02（作者朱思玛，需切换身份后继续）
+- 总体状态：进行中（C01、C02 已完成；新版 SKILL-3 允许按提交计划中的提交者身份更新 git config 后提交）
+- 下一目标：C03 实现桩群与容量配置（计划作者朱思玛）
 
 本文件只记录已实际执行并留下证据的结果。后续以代码、测试结果和 Git 提交哈希为证据，不手工把计划改成完成；`commit_id` 仅填写真实 40 位小写哈希。
 
@@ -21,8 +21,8 @@
 
 | 编号 | 目标 | 状态 | 依赖 | 验收用例 | 实际提交哈希 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| C01 | 建立 Zephyr 固件骨架与 native_sim 仿真 | 验证通过，待提交 | 无 | AC-01 | 空 | `west build --pristine -b native_sim/native/64 firmware -d build/native_sim` 退出码 0；`west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 退出码 0；`./build/native_sim_tests/zephyr/zephyr.exe` 输出 `SUITE PASS - 100.00% [session_sm]` 与 `PROJECT EXECUTION SUCCESSFUL`；固件启动日志输出 `固件启动完成,会话=INIT-SESSION,状态=0` |
-| C02 | 建立云端骨架、登录与 M01 迁移 | 未开始 | C01 | AC-02 | 空 | 尚无 |
+| C01 | 建立 Zephyr 固件骨架与 native_sim 仿真 | 已完成 | 无 | AC-01 | 0429e018fe233adea8cdcd54599b1b71297d4bdf | `west build --pristine -b native_sim/native/64 firmware -d build/native_sim` 退出码 0；`west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 退出码 0；`./build/native_sim_tests/zephyr/zephyr.exe` 输出 `SUITE PASS - 100.00% [session_sm]` 与 `PROJECT EXECUTION SUCCESSFUL`；固件启动日志输出 `固件启动完成,会话=INIT-SESSION,状态=0` |
+| C02 | 建立云端骨架、登录与 M01 迁移 | 已完成 | C01 | AC-02 | 待回填（提交后写入） | `uv sync` 通过；`uv run alembic upgrade head` 执行 M01；`uv run alembic check` 无新增变更；`uv run pytest tests/test_auth.py -q` 5 passed；`uv run ruff check .` 与 `uv run ruff format --check .` 通过；真实启动 uvicorn：`GET /health` 200 `{"status":"ok"}`、`POST /api/auth/login` 200 且返回 HttpOnly/SameSite=lax 会话 Cookie、`GET /api/auth/me` 200、错误口令 401 `{"detail":"用户名或密码错误"}`、`GET /` 200 提供 UI-01 |
 | C03 | 实现桩群与容量配置 | 未开始 | C02 | AC-03 | 空 | 尚无 |
 | C04 | 实现会话状态机与公平队列 | 未开始 | C01 | AC-04 | 空 | 尚无 |
 | C05 | 实现动态功率分配与理由输出 | 未开始 | C04 | AC-05 | 空 | 尚无 |

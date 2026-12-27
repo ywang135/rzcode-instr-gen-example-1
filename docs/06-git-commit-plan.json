@@ -54,7 +54,7 @@
         "./build/native_sim_tests/zephyr/zephyr.exe"
       ],
       "acceptance": ["AC-01"],
-      "commit_id": null
+      "commit_id": "0429e018fe233adea8cdcd54599b1b71297d4bdf"
     },
     {
       "id": "C02",

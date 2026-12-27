@@ -33,6 +33,7 @@
 cd cloud
 uv sync
 cp .env.example .env          # 按部署环境填写，不提交 .env
+# 必须设置 SESSION_SECRET（>=16字符）与三个 SEED_*_PASSWORD 后执行迁移与种子脚本
 uv run alembic upgrade head
 uv run python -m backend.seed
 
@@ -78,9 +79,10 @@ bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d buil
 C11、C12 完成后执行全量检查：
 
 ```bash
-west build -b native_sim firmware -d build/native_sim
-west test -b native_sim firmware
-cd cloud && uv run alembic upgrade head && uv run pytest && ruff check .
+bash scripts/hedian_west.sh build --pristine -b native_sim/native/64 firmware -d build/native_sim
+bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
+./build/native_sim_tests/zephyr/zephyr.exe
+cd cloud && uv run alembic upgrade head && uv run alembic check && uv run pytest && uv run ruff check . && uv run ruff format --check .
 cd .. && bash scripts/smoke_e2e.sh
 ```
 
