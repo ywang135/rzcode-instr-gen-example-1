@@ -1,0 +1,51 @@
+# 开发进度
+
+- 软件名称：衡电社区充电桩有序充电控制软件
+- 版本：V1.0
+- 项目根目录：`/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件`
+- 计划版本：草稿（`docs/06-git-commit-plan.json`，`message_style: conventional`）
+- 初始化时间：2026-12-27T13:45:13+08:00
+- 总体状态：进行中（C01 验证通过，待提交）
+- 下一目标：C01 建立 Zephyr 固件骨架与 native_sim 仿真；完成后为 C02（作者朱思玛，需切换身份后继续）
+
+本文件只记录已实际执行并留下证据的结果。后续以代码、测试结果和 Git 提交哈希为证据，不手工把计划改成完成；`commit_id` 仅填写真实 40 位小写哈希。
+
+## 合作开发者
+
+| 姓名 | 邮箱 | 负责模块 |
+| --- | --- | --- |
+| 王屹 | 15590030756@163.com | `firmware/` 设备端 Zephyr 固件、算法、ztest 与固件开关 |
+| 朱思玛 | coolguy2022@sina.com | `cloud/` 云端服务、迁移、Web 界面与 pytest |
+
+## 目标进度表
+
+| 编号 | 目标 | 状态 | 依赖 | 验收用例 | 实际提交哈希 | 证据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| C01 | 建立 Zephyr 固件骨架与 native_sim 仿真 | 验证通过，待提交 | 无 | AC-01 | 空 | `west build --pristine -b native_sim/native/64 firmware -d build/native_sim` 退出码 0；`west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 退出码 0；`./build/native_sim_tests/zephyr/zephyr.exe` 输出 `SUITE PASS - 100.00% [session_sm]` 与 `PROJECT EXECUTION SUCCESSFUL`；固件启动日志输出 `固件启动完成,会话=INIT-SESSION,状态=0` |
+| C02 | 建立云端骨架、登录与 M01 迁移 | 未开始 | C01 | AC-02 | 空 | 尚无 |
+| C03 | 实现桩群与容量配置 | 未开始 | C02 | AC-03 | 空 | 尚无 |
+| C04 | 实现会话状态机与公平队列 | 未开始 | C01 | AC-04 | 空 | 尚无 |
+| C05 | 实现动态功率分配与理由输出 | 未开始 | C04 | AC-05 | 空 | 尚无 |
+| C06 | 实现云端请求受理与决策留痕 | 未开始 | C03 | AC-06 | 空 | 尚无 |
+| C07 | 实现分级保护与掉电续充 | 未开始 | C05 | AC-07、AC-08 | 空 | 尚无 |
+| C08 | 实现遥测契约、幂等去重与工单记录 | 未开始 | C06 | AC-09 | 空 | 尚无 |
+| C09 | 实现固件 MQTT 遥测与断网重放 | 未开始 | C07、C08 | AC-10 | 空 | 尚无 |
+| C10 | 实现运维监控台与审计记录 | 未开始 | C08 | AC-11 | 空 | 尚无 |
+| C11 | 开启固件侧功能开关 | 未开始 | C09、C10 | AC-12 | 空 | 尚无 |
+| C12 | 开启云端开关并完成交付冒烟 | 未开始 | C11 | AC-12 | 空 | 尚无 |
+
+## 环境记录（2026-12-27）
+
+- Zephyr 4.5.0 与 west 1.5.0、ninja 1.13.2、jsonschema 4.26.0、pyelftools 0.33 已就绪；Zephyr 工作区由 `west init -l firmware` 与 `west update` 初始化。
+- Zephyr 的 POSIX 架构仅支持 Linux；macOS 上通过 `scripts/hedian_west.sh` 在 `hedian-zephyr-build:local` 容器中执行相同 `west` 命令，使用 `-b native_sim/native/64` 与 `ZEPHYR_TOOLCHAIN_VARIANT=host`。Zephyr 4.5.0 无 `west test` 子命令，ztest 改为构建 `firmware/tests` 并运行 `zephyr.exe`。
+- 指导文件与计划中的验证命令已同步为上述实际可执行形式；Mosquitto 尚未安装，留待联调阶段处理。
+
+## 验收结果记录位置
+
+- AC-01、AC-04、AC-05、AC-07、AC-08、AC-10 的固件侧结果：ztest 输出日志与 `firmware/tests/` 用例清单。
+- AC-02、AC-03、AC-06、AC-09、AC-11 的云端结果：pytest 输出日志、`cloud/migrations/versions/` 迁移记录与 UI 截图。
+- AC-10、AC-12 的端到端结果：`scripts/smoke_e2e.sh` 执行输出与 `docs/quality-report.md`（质检阶段生成）。
+
+## 中断与恢复
+
+中断后先执行 `python3 <技能目录>/scripts/project_status.py <项目根目录> --format markdown` 与 `git status`，核对已完成提交的真实哈希并回填上表，再从「下一目标」继续；若实际实现与计划不一致，先更新 `docs/06-git-commit-plan.json` 与 `docs/07-acceptance-cases.md`，不改写已有提交历史。

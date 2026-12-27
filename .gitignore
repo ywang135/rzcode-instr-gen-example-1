@@ -1,0 +1,24 @@
+# 构建产物与依赖目录
+build/
+.west/
+zephyr/
+modules/
+bootloader/
+doc/
+tools/
+cloud/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# 本地配置与数据库
+.env
+cloud/dev.db
+cloud/backups/
+cloud/*.db
+*.log
+
+# 系统文件
+.DS_Store

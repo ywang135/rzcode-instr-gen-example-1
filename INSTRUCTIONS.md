@@ -1,0 +1,96 @@
+# 衡电社区充电桩有序充电控制软件 V1.0 开发指导
+
+## 1. 项目简介与阅读顺序
+
+本软件面向社区配电容量受限场景，由 Zephyr RTOS 4.5.0 充电桩控制固件与 FastAPI 云端运维后台组成，实现动态功率分配、公平排队、分级保护与遥测去重。V1.0 不含计量计费与支付。
+
+指导文件清单与建议阅读顺序：
+
+1. [docs/01-software-overview.md](docs/01-software-overview.md)：定位、四层独创性说明、功能范围与技术路线
+2. [docs/02-architecture.md](docs/02-architecture.md)：软硬件架构、目录、接口契约与部署
+3. [docs/03-ui-design.md](docs/03-ui-design.md)：UI-01~UI-06 界面、状态与跳转
+4. [docs/04-database-design.md](docs/04-database-design.md)：SQLite 实体、索引与 M01~M05 迁移
+5. [docs/05-development-standards.md](docs/05-development-standards.md)：命名、配置、异常、测试、构建与提交规范
+6. [docs/06-git-commit-plan.json](docs/06-git-commit-plan.json)：C01~C12 提交计划（`status: 草稿`）
+7. [docs/07-acceptance-cases.md](docs/07-acceptance-cases.md)：AC-01~AC-12 验收用例
+8. [docs/development-progress.md](docs/development-progress.md)：真实进度与证据记录
+
+## 2. 环境要求
+
+| 项目 | 要求 | 本机状态（2026-12-27 只读检测） |
+| --- | --- | --- |
+| 操作系统 | macOS 或 Linux（arm64/x86_64） | macOS arm64 |
+| Python | 3.13.12，uv 0.12.19 | 已安装 |
+| 固件工具链 | Zephyr RTOS 4.5.0、west、ninja、Zephyr SDK、cmake、clang | cmake 4.3.2 与 clang 21 已安装；west、ninja、SDK 未安装 |
+| 消息代理 | Eclipse Mosquitto 2.1.4 | 需本地安装与启动 |
+| 云端依赖 | FastAPI 0.168.5、SQLAlchemy 2.1.10、Alembic 1.20.1 等 | 由 `uv sync` 在 `cloud/.venv` 安装 |
+| 硬件 | 开发阶段 `native_sim` 仿真；交付阶段支持 Zephyr 的板卡与电气测试环境 | 板卡型号于 C01 确认 |
+
+## 3. 安装与初始化
+
+```bash
+# 1. 云端依赖与数据库迁移（在 cloud/ 下）
+cd cloud
+uv sync
+cp .env.example .env          # 按部署环境填写，不提交 .env
+uv run alembic upgrade head
+uv run python -m backend.seed
+
+# 2. 本地 MQTT 代理（macOS，需已安装 Mosquitto）
+mosquitto -c /opt/homebrew/etc/mosquitto/mosquitto.conf
+
+# 3. 固件构建与仿真测试（在项目根目录，C01 完成 SDK 与板卡核验后）
+# Linux主机直接执行west；macOS上native_sim仅支持Linux，用封装脚本调用同一west命令
+bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim
+bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
+./build/native_sim_tests/zephyr/zephyr.exe
+```
+
+在 Linux 主机上等价命令为 `west build -b native_sim/native/64 firmware -d build/native_sim`（需 `ZEPHYR_TOOLCHAIN_VARIANT=host`），ztest 通过构建 `firmware/tests` 并运行 `build/native_sim_tests/zephyr/zephyr.exe` 执行；Zephyr 4.5.0 不提供 `west test` 子命令。`scripts/hedian_west.sh` 挂载项目目录到 Linux 容器并复用宿主机代理，首次执行会构建 `hedian-zephyr-build:local` 镜像，包含 cmake、ninja、gcc、dtc、west 及 Python 依赖；构建产物仍写入项目内 `build/`。
+
+## 4. 向 Code Agent 提供项目
+
+把整个项目目录提供给 Code Agent，并要求其先阅读 `INSTRUCTIONS.md` 与 `docs/` 下全部指导文件，再检查 Git 状态与现有代码，按 `docs/06-git-commit-plan.json` 的 `Cxx` 顺序推进。每个目标完成后运行对应 `verification` 命令，并把真实提交哈希回填到计划与进度文件。
+
+调用示例（路径替换为实际项目根目录）：
+
+```text
+/rzcode-instr-gen 创意 「衡电社区充电桩有序充电控制软件」
+/rzcode-instr-gen 开发 「/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件」
+/rzcode-instr-gen 继续开发 「/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件」
+/rzcode-instr-gen 进度 「/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件」
+/rzcode-instr-gen 检查 「/Users/sima/WorkBuddy/2026-12-27-10-47-03/衡电社区充电桩有序充电控制软件」
+```
+
+## 5. 开发循环
+
+1. 从 `docs/development-progress.md` 的「下一目标」确认当前 `Cxx`，核对其 `depends_on`、目录、作者与 `AC-xx`。
+2. 阅读 `guidance` 指明的指导章节，按 `changes` 实现并可同步补充对应测试与迁移。
+3. 执行 `verification` 中的全部命令，确认 `AC-xx` 的预期结果可观察。
+4. 按 `conventional` 方案编写提交说明，使用提交当时的真实 Git 身份与时间提交，不按 `planned_at` 改写元数据。
+5. 把完整 40 位提交哈希写入 `docs/06-git-commit-plan.json` 对应 `commit_id`，并在 `docs/development-progress.md` 记录状态、哈希与证据。
+6. 未完成功能通过 `FEATURE_AUTO_DISPATCH`、`FEATURE_PROTECTION`、`FEATURE_CLOUD_SYNC` 默认关闭隐藏，由 C11/C12 单独打开。
+
+中断恢复：先运行 `python3 <技能目录>/scripts/project_status.py <项目根目录> --format markdown` 与 `git status`，核对真实提交与未提交改动，再从下一目标继续。代码与方案不一致时，先修订指导文件与验收用例，再继续实现，不改写已有 Git 历史。
+
+## 6. 质检与最终交付
+
+C11、C12 完成后执行全量检查：
+
+```bash
+west build -b native_sim firmware -d build/native_sim
+west test -b native_sim firmware
+cd cloud && uv run alembic upgrade head && uv run pytest && ruff check .
+cd .. && bash scripts/smoke_e2e.sh
+```
+
+质检阶段由 `/rzcode-instr-gen 检查` 生成 `docs/quality-report.md`，记录检查证据、问题及修复建议；通过后可使用软宝宝生成源代码文档并做 AIGC 检查。本指导文件只提供材料辅助，不承诺软著登记结果。
+
+## 7. 常见问题
+
+- **west 或 Zephyr SDK 缺失**：C01 前按官方文档安装对应版本；仅验证算法时先用 `west build -b native_sim` 的主机仿真目标，不改动全局 Python 环境。
+- **uv 依赖安装失败**：核对 Python 3.13.12 与 `uv.lock`，执行 `uv sync --locked`；不混用 pip 全局包。
+- **Alembic 迁移失败**：检查 `DATABASE_URL` 指向的库文件与当前版本 `uv run alembic current`，从 `cloud/backups/` 恢复后重试；不要删除已有迁移文件重写历史。
+- **端口 8000 冲突**：使用 `--port` 指定其他端口并同步更新前端 API 基址；或先停止占用进程。
+- **Mosquitto 不可用**：固件进入本地队列缓存，云端显示离线提示；恢复代理后按 sequence 重放，重复消息由 `(device_id, message_id)` 唯一约束去重。
+- **工作区有未提交改动**：先识别文件归属与对应 `Cxx`，属于当前目标的随目标提交，不属于的保留，不清理看似无关的文件。

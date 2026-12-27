@@ -1,0 +1,486 @@
+{
+  "schema_version": 1,
+  "software_name": "衡电社区充电桩有序充电控制软件",
+  "version": "V1.0",
+  "status": "草稿",
+  "message_style": "conventional",
+  "developers": [
+    {
+      "name": "王屹",
+      "email": "15590030756@163.com",
+      "modules": ["firmware/"]
+    },
+    {
+      "name": "朱思玛",
+      "email": "coolguy2022@sina.com",
+      "modules": ["cloud/"]
+    }
+  ],
+  "commits": [
+    {
+      "id": "C01",
+      "title": "建立 Zephyr 固件骨架与 native_sim 仿真",
+      "depends_on": [],
+      "changes": [
+        "初始化 west.yml、CMakeLists.txt、prj.conf 与 boards/ 板卡 overlay",
+        "建立 main.c、会话状态机桩与 include/hedian_config.h 常量定义",
+        "新增 ztest 测试用例与最小通过用例",
+        "写入项目根配置基线且不含真实秘密"
+      ],
+      "out_of_scope": ["功率分配算法", "MQTT 遥测", "云端接口"],
+      "planned_at": "2026-12-28T10:00:00+08:00",
+      "directories": ["firmware/", "docs/"],
+      "estimated_files": 9,
+      "estimated_lines": 280,
+      "message": "build(firmware): 建立 Zephyr 固件骨架与 native_sim 仿真",
+      "author": {
+        "name": "王屹",
+        "email": "15590030756@163.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/02-architecture.md",
+          "sections": ["项目目录结构", "运行与部署"]
+        },
+        {
+          "file": "docs/01-software-overview.md",
+          "sections": ["技术路线"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "west build -b native_sim/native/64 firmware -d build/native_sim",
+        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "./build/native_sim_tests/zephyr/zephyr.exe"
+      ],
+      "acceptance": ["AC-01"],
+      "commit_id": null
+    },
+    {
+      "id": "C02",
+      "title": "建立云端骨架、登录与 M01 迁移",
+      "depends_on": ["C01"],
+      "changes": [
+        "初始化 cloud/pyproject.toml 与 uv.lock，写入仅含键名的 .env.example",
+        "建立 FastAPI 应用、配置校验、/health 与会话 Cookie 登录",
+        "新增 M01 迁移创建 users 表与角色 CHECK 约束",
+        "新增种子脚本与登录接口 pytest 用例"
+      ],
+      "out_of_scope": ["容量配置", "充电请求", "MQTT 接入"],
+      "planned_at": "2026-12-28T14:00:00+08:00",
+      "directories": ["cloud/"],
+      "estimated_files": 10,
+      "estimated_lines": 360,
+      "message": "feat(api): 建立云端骨架与三角色会话登录",
+      "author": {
+        "name": "朱思玛",
+        "email": "coolguy2022@sina.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/04-database-design.md",
+          "sections": ["技术选型", "迁移计划"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-01 登录与角色入口"]
+        },
+        {
+          "file": "docs/05-development-standards.md",
+          "sections": ["常量、单位与配置", "输入校验、认证授权与幂等"]
+        }
+      ],
+      "database_change": "M01",
+      "verification": [
+        "uv sync",
+        "uv run alembic upgrade head",
+        "uv run pytest cloud/tests/test_auth.py"
+      ],
+      "acceptance": ["AC-02"],
+      "commit_id": null
+    },
+    {
+      "id": "C03",
+      "title": "实现桩群与容量配置",
+      "depends_on": ["C02"],
+      "changes": [
+        "新增 sites 与 chargers ORM 模型及 M02 迁移与组合唯一索引",
+        "实现容量快照更新接口与 snapshot_version 乐观并发校验",
+        "实现 UI-02 桩群与容量配置页及概况卡"
+      ],
+      "out_of_scope": ["充电请求", "动态功率分配"],
+      "planned_at": "2026-12-29T10:00:00+08:00",
+      "directories": ["cloud/"],
+      "estimated_files": 9,
+      "estimated_lines": 400,
+      "message": "feat(capacity): 增加桩群档案与容量快照配置",
+      "author": {
+        "name": "朱思玛",
+        "email": "coolguy2022@sina.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/04-database-design.md",
+          "sections": ["实体与字段", "索引与查询"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-02 桩群与容量配置"]
+        }
+      ],
+      "database_change": "M02",
+      "verification": [
+        "uv run alembic upgrade head",
+        "uv run pytest cloud/tests/test_capacity.py"
+      ],
+      "acceptance": ["AC-03"],
+      "commit_id": null
+    },
+    {
+      "id": "C04",
+      "title": "实现会话状态机与公平队列",
+      "depends_on": ["C01"],
+      "changes": [
+        "实现 firmware/src/session/ 六状态顺序流转与事件时间线",
+        "实现 firmware/src/queue/ 先到先充、紧急插队、超时重排与断网快照重建",
+        "新增 ztest 覆盖越级拒绝与队列重建",
+        "设置 FEATURE_CLOUD_SYNC=false 默认隐藏云端同步入口"
+      ],
+      "out_of_scope": ["功率分配算法", "保护动作", "MQTT 上报"],
+      "planned_at": "2026-12-29T14:00:00+08:00",
+      "directories": ["firmware/"],
+      "estimated_files": 8,
+      "estimated_lines": 420,
+      "message": "feat(queue): 增加会话状态机与公平队列重建",
+      "author": {
+        "name": "王屹",
+        "email": "15590030756@163.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/01-software-overview.md",
+          "sections": ["角色与核心流程"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-06 桩端状态显示与按键"]
+        },
+        {
+          "file": "docs/05-development-standards.md",
+          "sections": ["功能开关与中间提交可运行性"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "west build -b native_sim/native/64 firmware -d build/native_sim",
+        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "./build/native_sim_tests/zephyr/zephyr.exe"
+      ],
+      "acceptance": ["AC-04"],
+      "commit_id": null
+    },
+    {
+      "id": "C05",
+      "title": "实现动态功率分配与理由输出",
+      "depends_on": ["C04"],
+      "changes": [
+        "实现 firmware/src/power_allocator/ 过滤顺序、加权打分与理由明细输出",
+        "保证各桩配额之和不超过变压器容量上限并输出淘汰理由",
+        "新增 ztest 覆盖相同输入可复现与容量下调",
+        "设置 FEATURE_AUTO_DISPATCH=false 默认隐藏自动分配入口"
+      ],
+      "out_of_scope": ["云端决策记录", "保护联动"],
+      "planned_at": "2026-12-30T10:00:00+08:00",
+      "directories": ["firmware/"],
+      "estimated_files": 7,
+      "estimated_lines": 380,
+      "message": "feat(power): 增加按容量与负荷的动态功率分配",
+      "author": {
+        "name": "王屹",
+        "email": "15590030756@163.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/01-software-overview.md",
+          "sections": ["独创性说明与软件创新点"]
+        },
+        {
+          "file": "docs/02-architecture.md",
+          "sections": ["交互与数据流"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "./build/native_sim_tests/zephyr/zephyr.exe",
+        "west build -b native_sim/native/64 firmware -d build/native_sim"
+      ],
+      "acceptance": ["AC-05"],
+      "commit_id": null
+    },
+    {
+      "id": "C06",
+      "title": "实现云端请求受理与决策留痕",
+      "depends_on": ["C03"],
+      "changes": [
+        "新增 charge_requests 与 dispatch_decisions 模型及 M03 迁移",
+        "实现充电请求提交、幂等键去重、紧急标记审批与排队序号重排",
+        "实现 UI-03 充电请求与排队看板",
+        "设置 FEATURE_AUTO_DISPATCH=false 默认隐藏自动决策入口"
+      ],
+      "out_of_scope": ["设备端配额执行", "遥测去重"],
+      "planned_at": "2026-12-30T14:00:00+08:00",
+      "directories": ["cloud/"],
+      "estimated_files": 10,
+      "estimated_lines": 460,
+      "message": "feat(requests): 增加充电请求受理与分派决策留痕",
+      "author": {
+        "name": "朱思玛",
+        "email": "coolguy2022@sina.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/04-database-design.md",
+          "sections": ["迁移计划"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-03 充电请求与排队看板"]
+        }
+      ],
+      "database_change": "M03",
+      "verification": [
+        "uv run alembic upgrade head",
+        "uv run pytest cloud/tests/test_requests.py"
+      ],
+      "acceptance": ["AC-06"],
+      "commit_id": null
+    },
+    {
+      "id": "C07",
+      "title": "实现分级保护与掉电续充",
+      "depends_on": ["C05"],
+      "changes": [
+        "实现 firmware/src/protection/ 过流、过温、接地异常分级处置",
+        "实现掉电现场双缓冲保存与恢复后安全续充状态机",
+        "新增 ztest 覆盖异常注入、越权启充拒绝与损坏现场",
+        "设置 FEATURE_PROTECTION=false 默认隐藏保护联动入口"
+      ],
+      "out_of_scope": ["云端工单", "真机电气测试"],
+      "planned_at": "2026-12-31T10:00:00+08:00",
+      "directories": ["firmware/"],
+      "estimated_files": 8,
+      "estimated_lines": 440,
+      "message": "feat(protection): 增加分级保护与掉电续充状态机",
+      "author": {
+        "name": "王屹",
+        "email": "15590030756@163.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/01-software-overview.md",
+          "sections": ["独创性说明与软件创新点"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-06 桩端状态显示与按键"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "./build/native_sim_tests/zephyr/zephyr.exe",
+        "west build -b native_sim/native/64 firmware -d build/native_sim"
+      ],
+      "acceptance": ["AC-07", "AC-08"],
+      "commit_id": null
+    },
+    {
+      "id": "C08",
+      "title": "实现遥测契约、幂等去重与工单记录",
+      "depends_on": ["C06"],
+      "changes": [
+        "新增 telemetry_messages、sync_dedup、maintenance_orders 模型及 M04 迁移",
+        "实现遥测消息契约校验与 device_id、message_id 唯一去重",
+        "实现保护事件自动生成工单与处理结论接口",
+        "实现 UI-04 与 UI-05，设置 FEATURE_CLOUD_SYNC=false 隐藏同步入口"
+      ],
+      "out_of_scope": ["固件 MQTT 客户端", "审计日志表"],
+      "planned_at": "2026-12-31T14:00:00+08:00",
+      "directories": ["cloud/"],
+      "estimated_files": 10,
+      "estimated_lines": 480,
+      "message": "feat(telemetry): 增加遥测幂等去重与运维工单处理",
+      "author": {
+        "name": "朱思玛",
+        "email": "coolguy2022@sina.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/04-database-design.md",
+          "sections": ["实体与字段", "迁移计划"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-04 遥测与保护事件监控", "UI-05 运维工单与审计记录"]
+        }
+      ],
+      "database_change": "M04",
+      "verification": [
+        "uv run alembic upgrade head",
+        "uv run pytest cloud/tests/test_telemetry.py"
+      ],
+      "acceptance": ["AC-09"],
+      "commit_id": null
+    },
+    {
+      "id": "C09",
+      "title": "实现固件 MQTT 遥测与断网重放",
+      "depends_on": ["C07", "C08"],
+      "changes": [
+        "实现 firmware/src/telemetry/ 消息契约编码与本地环形队列",
+        "实现 firmware/src/mqtt_client/ 断线重连与按 sequence 重放",
+        "新增 ztest 覆盖重复消息入队与重连后队列清空",
+        "与云端契约常量对齐并保持 FEATURE_CLOUD_SYNC=false"
+      ],
+      "out_of_scope": ["云端去重实现", "打开功能开关"],
+      "planned_at": "2027-01-04T10:00:00+08:00",
+      "directories": ["firmware/"],
+      "estimated_files": 8,
+      "estimated_lines": 400,
+      "message": "feat(telemetry): 增加固件 MQTT 上报与断网重放",
+      "author": {
+        "name": "王屹",
+        "email": "15590030756@163.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/02-architecture.md",
+          "sections": ["交互与数据流"]
+        },
+        {
+          "file": "docs/01-software-overview.md",
+          "sections": ["独创性说明与软件创新点"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "./build/native_sim_tests/zephyr/zephyr.exe",
+        "启动本机 Mosquitto 后执行联调重放脚本"
+      ],
+      "acceptance": ["AC-10"],
+      "commit_id": null
+    },
+    {
+      "id": "C10",
+      "title": "实现运维监控台与审计记录",
+      "depends_on": ["C08"],
+      "changes": [
+        "新增 audit_logs 模型及 M05 迁移",
+        "实现容量变更、紧急审批与工单状态变更的审计写入",
+        "完善 UI-04 筛选与 UI-05 工单处置及审计视图",
+        "新增 pytest 校验越级流转 409 与审计记录查询"
+      ],
+      "out_of_scope": ["功能开关打开", "固件侧改动"],
+      "planned_at": "2027-01-04T14:00:00+08:00",
+      "directories": ["cloud/"],
+      "estimated_files": 9,
+      "estimated_lines": 420,
+      "message": "feat(ops): 增加运维监控台与审计记录",
+      "author": {
+        "name": "朱思玛",
+        "email": "coolguy2022@sina.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/04-database-design.md",
+          "sections": ["迁移计划"]
+        },
+        {
+          "file": "docs/03-ui-design.md",
+          "sections": ["UI-05 运维工单与审计记录"]
+        }
+      ],
+      "database_change": "M05",
+      "verification": [
+        "uv run alembic upgrade head",
+        "uv run pytest cloud/tests/test_ops.py"
+      ],
+      "acceptance": ["AC-11"],
+      "commit_id": null
+    },
+    {
+      "id": "C11",
+      "title": "开启固件侧功能开关",
+      "depends_on": ["C09", "C10"],
+      "changes": [
+        "将固件 FEATURE_AUTO_DISPATCH、FEATURE_PROTECTION、FEATURE_CLOUD_SYNC 默认值改为 true",
+        "移除功能开关隐藏入口的条件编译分支并保留关闭能力以便回滚",
+        "更新 ztest 覆盖默认开启后的完整会话链路"
+      ],
+      "out_of_scope": ["云端功能开关", "交付脚本"],
+      "planned_at": "2027-01-05T10:00:00+08:00",
+      "directories": ["firmware/"],
+      "estimated_files": 6,
+      "estimated_lines": 200,
+      "message": "feat(firmware): 开启固件侧自动分配与保护开关",
+      "author": {
+        "name": "王屹",
+        "email": "15590030756@163.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/05-development-standards.md",
+          "sections": ["功能开关与中间提交可运行性"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "west build -b native_sim/native/64 firmware -d build/native_sim",
+        "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
+        "./build/native_sim_tests/zephyr/zephyr.exe"
+      ],
+      "acceptance": ["AC-12"],
+      "commit_id": null
+    },
+    {
+      "id": "C12",
+      "title": "开启云端开关并完成交付冒烟",
+      "depends_on": ["C11"],
+      "changes": [
+        "将云端 FEATURE_AUTO_DISPATCH 与 FEATURE_CLOUD_SYNC 默认值改为 true",
+        "新增 scripts/smoke_e2e.sh 覆盖构建、迁移、测试、启动与核心流程",
+        "补充 INSTRUCTIONS.md 中最终命令与验收结果记录位置"
+      ],
+      "out_of_scope": ["新功能开发", "软著材料提交"],
+      "planned_at": "2027-01-05T14:00:00+08:00",
+      "directories": ["cloud/", "scripts/"],
+      "estimated_files": 6,
+      "estimated_lines": 220,
+      "message": "feat(cloud): 开启云端功能开关并补充交付冒烟脚本",
+      "author": {
+        "name": "朱思玛",
+        "email": "coolguy2022@sina.com"
+      },
+      "guidance": [
+        {
+          "file": "docs/05-development-standards.md",
+          "sections": ["功能开关与中间提交可运行性"]
+        },
+        {
+          "file": "INSTRUCTIONS.md",
+          "sections": ["开发循环", "质检与最终交付"]
+        }
+      ],
+      "database_change": "无",
+      "verification": [
+        "uv run alembic upgrade head",
+        "uv run pytest",
+        "bash scripts/smoke_e2e.sh"
+      ],
+      "acceptance": ["AC-12"],
+      "commit_id": null
+    }
+  ]
+}
