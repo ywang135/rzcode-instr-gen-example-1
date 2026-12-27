@@ -164,7 +164,7 @@
       if (res.status === 401) { location.href = '/'; return; }
       if (!res.ok) { showMessage('去重状态查询失败', false); return; }
       const data = await res.json();
-      showMessage('重复上报 ' + data.duplicate_count + ' 次，首次接收 ' + localTime(data.first_received_at), true);
+      showMessage('该消息ID已接收，未重复写入；重复上报 ' + data.duplicate_count + ' 次，首次接收 ' + localTime(data.first_received_at), true);
     });
     document.getElementById('logoutBtn').addEventListener('click', async () => {
       await fetch('/api/auth/logout', { method: 'POST' });

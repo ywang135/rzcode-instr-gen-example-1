@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from backend.audit import write_audit
 from backend.constants import (
     CHARGER_RATED_MAX_KW,
     CHARGER_RATED_MIN_KW,
@@ -179,6 +180,21 @@ def update_capacity(
         )
     if payload.chargers:
         _apply_chargers(db, site, payload.chargers)
+    # 审计与容量快照在同一事务提交，失败时两者一起回滚
+    write_audit(
+        db,
+        user.username,
+        "capacity.update",
+        "site",
+        site.code,
+        {
+            "before": {
+                "transformer_limit_kw": str(site.transformer_limit_kw),
+                "snapshot_version": payload.snapshot_version,
+            },
+            "after": {"transformer_limit_kw": str(limit), "chargers": len(payload.chargers or [])},
+        },
+    )
     db.commit()
     db.refresh(site)
     logger.info(

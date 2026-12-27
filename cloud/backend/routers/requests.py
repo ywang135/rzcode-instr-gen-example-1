@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.audit import write_audit
 from backend.constants import KWH_QUANT
 from backend.deps import get_db, require_roles
 from backend.models import Charger, ChargeRequest, DispatchDecision, Role, Site, User, utc_now
@@ -235,6 +236,14 @@ def approve_urgent_request(
         "urgent_approve",
         "物业审批通过紧急标记，参与插队" if payload.approved else "物业驳回紧急标记，维持先到先充",
     )
+    write_audit(
+        db,
+        user.username,
+        "request.urgent_approve",
+        "charge_request",
+        found.request_no,
+        {"approved": payload.approved, "status": found.status},
+    )
     db.commit()
     logger.info(
         "紧急标记审批,request_no=%s,approved=%s,actor=%s",
@@ -261,5 +270,6 @@ def cancel_charge_request(
     site = db.get(Site, found.site_id)
     found.status = "cancelled"
     rebuild_queue(db, site.id)
+    write_audit(db, user.username, "request.cancel", "charge_request", found.request_no, None)
     db.commit()
     return _build_response(db, found)

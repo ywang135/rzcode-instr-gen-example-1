@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.audit import write_audit
 from backend.constants import (
     DEFAULT_ORDER_ASSIGNEE,
     FAULT_LEVEL_ORDER,
@@ -27,7 +28,7 @@ from backend.constants import (
     OrderStatus,
 )
 from backend.deps import get_db, require_roles
-from backend.models import MaintenanceOrder, Role, Site, SyncDedup, TelemetryMessage, utc_now
+from backend.models import MaintenanceOrder, Role, Site, SyncDedup, TelemetryMessage, User, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +138,10 @@ def _parse_events(raw: str) -> list[dict[str, str]]:
         return []
     # 非数组结构视为损坏帧，返回空列表而不是把字典当作事件遍历
     return parsed if isinstance(parsed, list) else []
+
+
+def _current_username(user: User) -> str:
+    return user.username
 
 
 def _order_no() -> str:
@@ -382,7 +387,7 @@ def list_orders(
 def create_order(
     payload: CreateOrderPayload,
     db: Session = Depends(get_db),
-    _user: object = Depends(require_roles(Role.OPS_ENGINEER)),
+    user: User = Depends(require_roles(Role.OPS_ENGINEER)),
 ) -> OrderResponse:
     message = db.get(TelemetryMessage, payload.telemetry_id)
     if message is None:
@@ -393,6 +398,15 @@ def create_order(
     events = _parse_events(message.protection_events_json)
     level = _highest_level(events) if events else FaultLevel.LOW.value
     number = _create_order(db, message, level)
+    db.flush()
+    write_audit(
+        db,
+        _current_username(user),
+        "order.create",
+        "maintenance_order",
+        number,
+        {"telemetry_id": message.id, "fault_level": level},
+    )
     db.commit()
     order = db.query(MaintenanceOrder).filter_by(order_no=number).first()
     logger.info("工单创建,order_no=%s,telemetry_id=%d,fault_level=%s", number, message.id, level)
@@ -404,7 +418,7 @@ def update_order(
     order_id: int,
     payload: UpdateOrderPayload,
     db: Session = Depends(get_db),
-    _user: object = Depends(require_roles(Role.OPS_ENGINEER)),
+    user: User = Depends(require_roles(Role.OPS_ENGINEER)),
 ) -> OrderResponse:
     order = db.get(MaintenanceOrder, order_id)
     if order is None:
@@ -432,6 +446,15 @@ def update_order(
     # 处理人变更只影响当前工单，不回写用户表角色
     if payload.assignee is not None:
         order.assignee = payload.assignee
+    # 状态变更前后的摘要随审计一起落库，便于补正审查时还原处置顺序
+    write_audit(
+        db,
+        _current_username(user),
+        "order.status_change",
+        "maintenance_order",
+        order.order_no,
+        {"before": order.status, "after": payload.status, "resolution": payload.resolution},
+    )
     order.status = payload.status
     db.commit()
     logger.info("工单流转,order_no=%s,status=%s", order.order_no, order.status)

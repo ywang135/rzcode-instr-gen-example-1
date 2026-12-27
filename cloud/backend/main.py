@@ -15,6 +15,7 @@ from backend.config import (
     load_settings,
 )
 from backend.database import make_engine, make_session_factory
+from backend.routers.audit import router as audit_router
 from backend.routers.auth import router as auth_router
 from backend.routers.capacity import router as capacity_router
 from backend.routers.requests import router as requests_router
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.engine = make_engine(cfg.database_url)
     app.state.session_factory = make_session_factory(app.state.engine)
+    app.include_router(audit_router)
     app.include_router(auth_router)
     app.include_router(capacity_router)
     app.include_router(requests_router)

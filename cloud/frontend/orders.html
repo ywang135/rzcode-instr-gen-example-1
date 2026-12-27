@@ -66,6 +66,24 @@
         <button type="submit">提交处置</button>
       </form>
     </section>
+    <section class="panel">
+      <h3>审计记录</h3>
+      <form id="auditForm" novalidate>
+        <label for="auditAction">动作</label>
+        <select id="auditAction">
+          <option value="">全部</option>
+          <option value="capacity.update">容量变更</option>
+          <option value="request.urgent_approve">紧急审批</option>
+          <option value="order.create">工单创建</option>
+          <option value="order.status_change">工单状态变更</option>
+        </select>
+        <button class="secondary" type="submit">刷新</button>
+      </form>
+      <table aria-label="审计记录" style="margin-top: 12px;">
+        <thead><tr><th>操作人</th><th>动作</th><th>目标类型</th><th>目标编号</th><th>时间</th></tr></thead>
+        <tbody id="auditRows"><tr><td colspan="5" class="empty">加载中</td></tr></tbody>
+      </table>
+    </section>
   </main>
   <script>
     const message = document.getElementById('message');
@@ -120,7 +138,31 @@
       render(await res.json());
     }
 
+    // 审计视图按动作筛选，处置后自动刷新以反映最新状态变更
+    async function loadAudit() {
+      const params = new URLSearchParams();
+      const action = document.getElementById('auditAction').value;
+      if (action) params.append('action', action);
+      const res = await fetch('/api/audit?' + params.toString());
+      const rows = document.getElementById('auditRows');
+      if (res.status === 401) { location.href = '/'; return; }
+      if (!res.ok) { rows.innerHTML = '<tr><td colspan="5" class="empty">审计记录加载失败</td></tr>'; return; }
+      const items = await res.json();
+      rows.innerHTML = '';
+      if (!items.length) {
+        rows.innerHTML = '<tr><td colspan="5" class="empty">暂无审计记录</td></tr>';
+        return;
+      }
+      items.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + item.actor + '</td><td>' + item.action + '</td><td>' + item.target_type +
+          '</td><td>' + item.target_id + '</td><td>' + localTime(item.created_at) + '</td>';
+        rows.appendChild(tr);
+      });
+    }
+
     document.getElementById('filterForm').addEventListener('submit', event => { event.preventDefault(); load(); });
+    document.getElementById('auditForm').addEventListener('submit', event => { event.preventDefault(); loadAudit(); });
     document.getElementById('handleForm').addEventListener('submit', async event => {
       event.preventDefault();
       const id = document.getElementById('orderId').value;
@@ -138,6 +180,7 @@
       if (!res.ok) { showMessage('处置提交失败', false); return; }
       showMessage('工单状态已更新', true);
       load();
+      loadAudit();
     });
     document.getElementById('logoutBtn').addEventListener('click', async () => {
       await fetch('/api/auth/logout', { method: 'POST' });
@@ -148,6 +191,7 @@
       document.getElementById('syncLink').hidden = !flags.cloud_sync;
     }).catch(() => {});
     load();
+    loadAudit();
   </script>
 </body>
 </html>
