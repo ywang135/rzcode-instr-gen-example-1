@@ -71,7 +71,7 @@ uv run uvicorn backend.main:app --reload --port 8000
 # 固件构建与测试（在项目根目录，C01 核验 SDK 后执行）
 west build -b native_sim/native/64 firmware -d build/native_sim
 west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
-./build/native_sim_tests/zephyr/zephyr.exe
+bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
 
 # 代码检查
 ruff check cloud/ && ruff format --check cloud/

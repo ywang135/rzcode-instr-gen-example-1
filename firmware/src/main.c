@@ -1,19 +1,29 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include "hedian_session.h"
+#include "hedian_queue.h"
 
 LOG_MODULE_REGISTER(hedian_main, CONFIG_LOG_DEFAULT_LEVEL);
 
 int main(void)
 {
-	/* 骨架阶段仅验证最小会话初始化，业务调度由后续模块接入 */
 	hedian_session_t session;
-	int rc = hedian_session_init(&session, "INIT-SESSION");
+	hedian_queue_t queue;
 
+	int rc = hedian_session_init(&session, "INIT-SESSION");
 	if (rc != 0) {
 		LOG_ERR("会话初始化失败:%d", rc);
 		return rc;
 	}
-	LOG_INF("固件启动完成,会话=%s,状态=%d", session.id, session.state);
+	rc = hedian_queue_init(&queue);
+	if (rc != 0) {
+		LOG_ERR("队列初始化失败:%d", rc);
+		return rc;
+	}
+#if HEDIAN_FEATURE_CLOUD_SYNC
+	/* 云端同步开启后由MQTT客户端驱动队列合并与重建，当前默认关闭 */
+#endif
+	LOG_INF("固件启动完成,会话=%s,状态=%d(%s),队列=%u",
+		session.id, session.state, hedian_session_state_name(session.state), queue.count);
 	return 0;
 }

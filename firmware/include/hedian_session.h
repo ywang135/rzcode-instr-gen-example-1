@@ -1,6 +1,7 @@
 #ifndef HEDIAN_SESSION_H_
 #define HEDIAN_SESSION_H_
 
+#include <stddef.h>
 #include <stdint.h>
 #include "hedian_config.h"
 
@@ -14,13 +15,31 @@ typedef enum {
 } hedian_session_state_t;
 
 typedef struct {
+	uint32_t timestamp_min;
+	hedian_session_state_t from;
+	hedian_session_state_t to;
+	char reason[HEDIAN_QUEUE_REASON_MAX_LEN];
+} hedian_session_event_t;
+
+typedef struct {
 	char id[HEDIAN_SESSION_ID_MAX_LEN];
 	hedian_session_state_t state;
+	uint32_t created_at_min;
+	hedian_session_event_t events[HEDIAN_SESSION_EVENT_MAX];
+	size_t event_count;
 } hedian_session_t;
 
 /* 初始化后状态为IDLE；id长度不足HEDIAN_SESSION_ID_MAX_LEN，否则返回-EINVAL */
 int hedian_session_init(hedian_session_t *session, const char *id);
-/* 迁移成功时原地更新状态，越级或回退返回-EPERM且不改变原状态 */
+/* 以相对分钟时间戳初始化，便于仿真时间线 */
+int hedian_session_init_at(hedian_session_t *session, const char *id, uint32_t now_min);
+/* 迁移成功时原地更新状态并追加时间线，越级或回退返回-EPERM且不改变原状态 */
 int hedian_session_transition(hedian_session_t *session, hedian_session_state_t next);
+int hedian_session_transition_reason(hedian_session_t *session,
+				     hedian_session_state_t next,
+				     const char *reason,
+				     uint32_t now_min);
+/* 返回桩端显示用的状态名称，未知状态返回"未知" */
+const char *hedian_session_state_name(hedian_session_state_t state);
 
 #endif

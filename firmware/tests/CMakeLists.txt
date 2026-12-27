@@ -5,5 +5,7 @@ project(hedian_session_tests)
 target_include_directories(app PRIVATE ../include)
 target_sources(app PRIVATE
   src/test_session_sm.c
+  src/test_queue.c
   ../src/session/session_sm.c
+  ../src/queue/fair_queue.c
 )

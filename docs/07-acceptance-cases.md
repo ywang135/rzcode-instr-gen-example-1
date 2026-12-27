@@ -28,7 +28,7 @@
 
 - 前置条件：本机已安装 cmake 4.3.2、clang 21；C01 已核验并准备 Zephyr SDK 或选择 `native_sim` 目标。
 - 测试数据：`west.yml` 清单、最小 `prj.conf`、空会话状态机桩与 1 个 ztest 用例。
-- 操作步骤：在 Linux 或封装容器中执行 `west build -b native_sim/native/64 firmware -d build/native_sim`、`west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与 `./build/native_sim_tests/zephyr/zephyr.exe`。
+- 操作步骤：在 Linux 或封装容器中执行 `west build -b native_sim/native/64 firmware -d build/native_sim`、`west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests` 与 `bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe`。
 - 预期结果：两条构建命令退出码均为 0；生成 `zephyr/zephyr.exe`；ztest 输出 `SUITE PASS - 100.00% [session_sm]` 与 `PROJECT EXECUTION SUCCESSFUL`；构建日志中无未定义符号。
 
 ## 3. AC-02 云端骨架、登录与 M01 迁移

@@ -67,7 +67,7 @@
       "verification": [
         "west build -b native_sim/native/64 firmware -d build/native_sim",
         "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
-        "./build/native_sim_tests/zephyr/zephyr.exe"
+        "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe"
       ],
       "acceptance": [
         "AC-01"
@@ -184,7 +184,7 @@
       "acceptance": [
         "AC-03"
       ],
-      "commit_id": null
+      "commit_id": "4883ba91b6b731d3d24944bff3a92f379bd9f82e"
     },
     {
       "id": "C04",
@@ -238,7 +238,7 @@
       "verification": [
         "west build -b native_sim/native/64 firmware -d build/native_sim",
         "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
-        "./build/native_sim_tests/zephyr/zephyr.exe"
+        "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe"
       ],
       "acceptance": [
         "AC-04"
@@ -289,7 +289,7 @@
       "database_change": "无",
       "verification": [
         "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
-        "./build/native_sim_tests/zephyr/zephyr.exe",
+        "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe",
         "west build -b native_sim/native/64 firmware -d build/native_sim"
       ],
       "acceptance": [
@@ -392,7 +392,7 @@
       "database_change": "无",
       "verification": [
         "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
-        "./build/native_sim_tests/zephyr/zephyr.exe",
+        "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe",
         "west build -b native_sim/native/64 firmware -d build/native_sim"
       ],
       "acceptance": [
@@ -499,7 +499,7 @@
       "database_change": "无",
       "verification": [
         "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
-        "./build/native_sim_tests/zephyr/zephyr.exe",
+        "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe",
         "启动本机 Mosquitto 后执行联调重放脚本"
       ],
       "acceptance": [
@@ -597,7 +597,7 @@
       "verification": [
         "west build -b native_sim/native/64 firmware -d build/native_sim",
         "west build -b native_sim/native/64 firmware/tests -d build/native_sim_tests",
-        "./build/native_sim_tests/zephyr/zephyr.exe"
+        "bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe"
       ],
       "acceptance": [
         "AC-12"

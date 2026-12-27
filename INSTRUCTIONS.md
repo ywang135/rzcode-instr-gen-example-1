@@ -44,7 +44,7 @@ mosquitto -c /opt/homebrew/etc/mosquitto/mosquitto.conf
 # Linux主机直接执行west；macOS上native_sim仅支持Linux，用封装脚本调用同一west命令
 bash scripts/hedian_west.sh build -b native_sim/native/64 firmware -d build/native_sim
 bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
-./build/native_sim_tests/zephyr/zephyr.exe
+bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
 ```
 
 在 Linux 主机上等价命令为 `west build -b native_sim/native/64 firmware -d build/native_sim`（需 `ZEPHYR_TOOLCHAIN_VARIANT=host`），ztest 通过构建 `firmware/tests` 并运行 `build/native_sim_tests/zephyr/zephyr.exe` 执行；Zephyr 4.5.0 不提供 `west test` 子命令。`scripts/hedian_west.sh` 挂载项目目录到 Linux 容器并复用宿主机代理，首次执行会构建 `hedian-zephyr-build:local` 镜像，包含 cmake、ninja、gcc、dtc、west 及 Python 依赖；构建产物仍写入项目内 `build/`。
@@ -81,7 +81,7 @@ C11、C12 完成后执行全量检查：
 ```bash
 bash scripts/hedian_west.sh build --pristine -b native_sim/native/64 firmware -d build/native_sim
 bash scripts/hedian_west.sh build -b native_sim/native/64 firmware/tests -d build/native_sim_tests
-./build/native_sim_tests/zephyr/zephyr.exe
+bash scripts/hedian_west.sh run ./build/native_sim_tests/zephyr/zephyr.exe
 cd cloud && uv run alembic upgrade head && uv run alembic check && uv run pytest && uv run ruff check . && uv run ruff format --check .
 cd .. && bash scripts/smoke_e2e.sh
 ```

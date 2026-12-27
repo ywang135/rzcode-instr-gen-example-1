@@ -12,4 +12,9 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   docker commit "$(docker ps -lq)" "$IMAGE" >/dev/null
   docker rm -f "$(docker ps -lq)" >/dev/null
 fi
+# run子命令用于在Linux容器内执行native_sim生成的ELF可执行文件
+if [ "${1:-}" = "run" ]; then
+  shift
+  exec docker run --rm --platform linux/arm64 -v "$ROOT:/work" -w /work "$IMAGE" "$@"
+fi
 exec docker run --rm --platform linux/arm64 -e ZEPHYR_TOOLCHAIN_VARIANT=host -v "$ROOT:/work" -w /work "$IMAGE" west "$@"
